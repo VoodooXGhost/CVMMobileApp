@@ -147,12 +147,15 @@ const isNotExpiredOrScheduled = (item: any) => {
   return true;
 };
 
-const hasCustomerVisibility = (item: any) =>
-  item?.visible_to_mobile !== false &&
-  item?.customer_visible !== false &&
-  item?.mobile_visible !== false &&
-  item?.internal !== true &&
-  item?.test !== true;
+const hasCustomerVisibility = (item: any) => {
+  const visibilityFlags = [item?.visible_to_mobile, item?.customer_visible, item?.mobile_visible];
+  return (
+    visibilityFlags.some((flag) => flag === true) &&
+    !visibilityFlags.some((flag) => flag === false) &&
+    item?.internal !== true &&
+    item?.test !== true
+  );
+};
 
 const isDeactivatedMoneyOrLoyaltyOffer = (item: any) => {
   const catalogText = [
@@ -320,12 +323,29 @@ export const normalizeCustomerOfferForDisplay = (item: any, index = 0) => {
   const normalized = normalizeOfferAsCampaignItem(item, index);
   const price = item?.price ?? item?.amount ?? item?.value;
   const currency = safeText(item?.currency ?? item?.price_currency ?? item?.unit, '').toUpperCase();
+  // Keep only the validated USSD payload so details normalization cannot lose approval state.
+  const customerAction = normalized.customer_action_enabled
+    ? {
+        type: 'ussd',
+        label: normalized.cta_label,
+        enabled: true,
+        customer_safe: true,
+        payload: normalized.action_payload,
+      }
+    : undefined;
   return {
     id: normalized.id,
     title: normalized.title,
     description: normalized.summary,
     category: normalized.category,
     status: normalized.status,
+    is_active: true,
+    visible_to_mobile: true,
+    eligibility: {
+      is_eligible: normalized.customer_eligible,
+      status: normalized.customer_eligible === true ? 'eligible' : normalized.customer_eligible === false ? 'ineligible' : 'unknown',
+    },
+    customer_eligible: normalized.customer_eligible,
     expiry: normalized.expiry,
     price: typeof price === 'number' || typeof price === 'string' ? price : undefined,
     currency: currency || undefined,
@@ -333,6 +353,7 @@ export const normalizeCustomerOfferForDisplay = (item: any, index = 0) => {
     cta_label: normalized.cta_label,
     action_type: normalized.action_type,
     action_payload: normalized.action_payload,
+    customer_action: customerAction,
   };
 };
 

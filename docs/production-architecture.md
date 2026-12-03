@@ -1,5 +1,47 @@
 # Tmcel Mobile App Production Architecture
 
+## Play Internal Test and Offer Feed Readiness (3 December 2026)
+
+- The Play-installed application was exercised in BlueStacks using the approved
+  UAT account ending `6033`. Sign-in succeeded; Home and Services displayed
+  matching airtime (`160.00 MT`) and data (`4.2 GB`). The Marketplace route
+  opened successfully and displayed the localized empty state, not static demo
+  offers. No purchase, bill payment, or USSD action was submitted.
+- The installed Play internal build is package `mz.tmcel.superapp`, version
+  code `4`. Its verified bundle SHA-256 is
+  `1899be25692ae3a3bdd4af0a39a6c0f9bc5a28e2429b976dd4be56235a487a05`.
+  Mobile source changes after that build require a new version code and the
+  registered Play upload key; version `4` must not be reused.
+- The public endpoint `https://apigw2.tmcel.mz/api/v1/health` currently returns
+  HTTP `403` from the public WAF with certificate verification successful.
+  Internal/VPN success does not establish off-VPN Play readiness. Do not bypass
+  TLS, embed an IP address, use HTTP, or weaken the WAF policy to work around
+  this response.
+- The current CVM production data has no approved customer-visible commercial
+  mobile offer or item-specific USSD authorization. The Store therefore stays
+  empty by design until CVM records explicit visibility, active lifecycle,
+  customer eligibility, authoritative charging terms, and an approved target.
+  Loyalty-point redemption rows and campaign names are not substitutes for
+  commercial offers or USSD approval.
+
+### Customer Feed Normalization Guardrails
+
+- Require an explicit positive customer-visibility marker; conflicting or
+  missing visibility flags fail closed. Explicit ineligibility and known
+  internal/test states are hidden.
+- Preserve nested CVM visibility and eligibility evidence through the offer
+  card-to-details normalization boundary, so a safe action does not disappear
+  after opening details. Unknown eligibility remains details-only and never
+  enables a customer action.
+- Render a USSD action only when CVM explicitly marks it enabled and customer
+  safe, provides a valid target, and explicitly confirms eligibility. The app
+  records the attempt before OS handoff and never treats handoff as purchase
+  success.
+- Verification on this revision: `npm run ci:check` (22 campaign tests,
+  analytics contract check, Expo config typecheck) and
+  `npx tsc --noEmit --pretty false` passed. The desktop had no ADB-connected
+  device at this check; BlueStacks was verified through its visible UI.
+
 ## Customer Campaign and Offer Phone-Menu Handoff
 
 - The app is a CVM client. Campaign and offer visibility, eligibility, lifecycle,

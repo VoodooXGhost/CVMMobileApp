@@ -33,6 +33,7 @@ new Function('require', 'exports', 'module', compiled)(
 const {
   normalizeCampaignFeed,
   normalizeCampaignItem,
+  normalizeOfferAsCampaignItem,
   normalizeCustomerOffers,
   normalizeCustomerOfferForDisplay,
   unwrapMarketplacePayload,
@@ -74,8 +75,8 @@ test('does not treat a canonical active status as overriding a scheduled categor
 test('keeps active campaigns and does not expose lifecycle labels as categories', () => {
   const feed = normalizeCampaignFeed({
     campaigns: [
-      { id: 'active-1', title: 'Current promo', status: 'active', type: 'active' },
-      { id: 'running-1', title: 'Running promo', status: 'running', type: 'retention' },
+      { id: 'active-1', title: 'Current promo', status: 'active', type: 'active', visible_to_mobile: true, is_eligible: true },
+      { id: 'running-1', title: 'Running promo', status: 'running', type: 'retention', visible_to_mobile: true, is_eligible: true },
     ],
   });
 
@@ -86,7 +87,7 @@ test('keeps active campaigns and does not expose lifecycle labels as categories'
 
 test('filters non-live and expired offers before normalizing customer cards', () => {
   const offers = normalizeCustomerOffers([
-    { id: 'live', title: 'Live data offer', status: 'running', category: 'data' },
+    { id: 'live', title: 'Live data offer', status: 'running', category: 'data', visible_to_mobile: true, is_eligible: true },
     { id: 'scheduled', title: 'Upcoming offer', status: 'scheduled' },
     { id: 'hidden', title: 'Internal offer', visible_to_mobile: false },
     { id: 'expired', title: 'Expired offer', expires_at: '2020-01-01T00:00:00Z' },
@@ -96,9 +97,55 @@ test('filters non-live and expired offers before normalizing customer cards', ()
   assert.equal(offers[0].title, 'Live data offer');
 });
 
+test('retains the CVM-approved USSD action from offer card through details normalization', () => {
+  const source = {
+    id: 'offer-ussd-1',
+    title: 'Current data bundle',
+    status: 'active',
+    is_active: true,
+    visible_to_mobile: true,
+    eligibility: { is_eligible: true, status: 'eligible' },
+    customer_action_enabled: true,
+    customer_action: {
+      type: 'ussd',
+      label: 'Continue',
+      enabled: true,
+      customer_safe: true,
+      payload: { ussd_code: '*123#' },
+    },
+  };
+
+  const [listed] = normalizeCustomerOffers([source]).map(normalizeCustomerOfferForDisplay);
+  const details = normalizeOfferAsCampaignItem(listed);
+
+  assert.equal(details.customer_action_enabled, true);
+  assert.equal(details.action_type, 'ussd');
+  assert.deepEqual(details.action_payload, { ussd_code: '*123#' });
+});
+
+test('requires explicit visibility and keeps unknown eligibility details-only', () => {
+  const offers = normalizeCustomerOffers([
+    { id: 'missing-visibility', status: 'active', is_active: true, eligibility: { is_eligible: true } },
+    {
+      id: 'missing-eligibility', status: 'active', is_active: true, visible_to_mobile: true,
+      customer_action_enabled: true,
+      customer_action: { type: 'ussd', enabled: true, customer_safe: true, payload: { ussd_code: '*123#' } },
+    },
+    {
+      id: 'approved', status: 'active', is_active: true, visible_to_mobile: true,
+      eligibility: { is_eligible: true },
+    },
+  ]);
+
+  assert.deepEqual(offers.map((offer) => offer.id), ['missing-eligibility', 'approved']);
+  const details = normalizeOfferAsCampaignItem(normalizeCustomerOfferForDisplay(offers[0]));
+  assert.equal(details.customer_eligible, null);
+  assert.equal(details.customer_action_enabled, false);
+});
+
 test('keeps deactivated money and loyalty rewards out of customer offers', () => {
   const offers = normalizeCustomerOffers([
-    { id: 'bundle', title: 'Data bundle', status: 'active', category: 'data' },
+    { id: 'bundle', title: 'Data bundle', status: 'active', category: 'data', visible_to_mobile: true, is_eligible: true },
     { id: 'momo', title: 'MoMo Cash Reward MZN 50', status: 'active', category: 'rewards' },
     { id: 'loyalty', title: 'Weekly Bonus', status: 'running', reward_type: 'YelloMola' },
   ]);
@@ -170,9 +217,9 @@ test('formats offer points and only labels explicitly-MZN amounts as currency', 
 test('retains eligibility evidence instead of labeling every campaign available', () => {
   const feed = normalizeCampaignFeed({
     campaigns: [
-      { id: 'eligible', status: 'active', is_eligible: true },
+      { id: 'eligible', status: 'active', visible_to_mobile: true, is_eligible: true },
       { id: 'not-eligible', status: 'running', eligibility: 'Subscriber is not part of the target segment' },
-      { id: 'unknown', status: 'live' },
+      { id: 'unknown', status: 'live', visible_to_mobile: true },
     ],
   });
 
@@ -192,7 +239,7 @@ test('filters CVM campaigns explicitly marked ineligible in a nested eligibility
           message: 'Subscriber is not part of the target segment',
         },
       },
-      { id: 'eligible', status: 'running', eligibility: { status: 'eligible', is_eligible: true, message: 'Eligible' } },
+      { id: 'eligible', status: 'running', visible_to_mobile: true, eligibility: { status: 'eligible', is_eligible: true, message: 'Eligible' } },
     ],
   });
 
