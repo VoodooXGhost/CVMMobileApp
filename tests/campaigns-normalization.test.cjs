@@ -36,6 +36,7 @@ const {
   normalizeOfferAsCampaignItem,
   normalizeCustomerOffers,
   normalizeCustomerOfferForDisplay,
+  shouldShowMarketplacePicks,
   unwrapMarketplacePayload,
   performCampaignUssdHandoff,
 } = campaignModule.exports;
@@ -95,6 +96,12 @@ test('filters non-live and expired offers before normalizing customer cards', ()
 
   assert.deepEqual(offers.map((offer) => offer.id), ['live']);
   assert.equal(offers[0].title, 'Live data offer');
+});
+
+test('hides the Home marketplace-picks section when CVM has no approved offers', () => {
+  assert.equal(shouldShowMarketplacePicks([]), false);
+  assert.equal(shouldShowMarketplacePicks(undefined), false);
+  assert.equal(shouldShowMarketplacePicks([{ id: 'approved-offer' }]), true);
 });
 
 test('retains the CVM-approved USSD action from offer card through details normalization', () => {

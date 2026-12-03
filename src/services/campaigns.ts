@@ -188,6 +188,9 @@ export const isCustomerVisibleOffer = (item: any) => {
 export const normalizeCustomerOffers = (items: any[]) =>
   (Array.isArray(items) ? items : []).filter(isCustomerVisibleOffer);
 
+export const shouldShowMarketplacePicks = (offers: unknown): offers is any[] =>
+  Array.isArray(offers) && offers.length > 0;
+
 const normalizeEligibility = (item: any): boolean | null => {
   const eligibilityPayload = safeObject(item?.eligibility);
   const eligibility = safeText(

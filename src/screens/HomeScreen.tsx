@@ -39,6 +39,7 @@ import {
   normalizeCampaignFeed,
   normalizeCustomerOfferForDisplay,
   normalizeCustomerOffers,
+  shouldShowMarketplacePicks,
   saveCampaignCache,
   saveCampaignFavorites,
   normalizeOfferAsCampaignItem,
@@ -603,7 +604,8 @@ const HomeScreen = () => {
           )}
         </View>
 
-        {/* Market Sneak Peek */}
+        {/* Only render the Home marketplace shelf when CVM returned safe offers. */}
+        {shouldShowMarketplacePicks(safeOffers) && (
         <View className="mb-lg">
            <Text style={{ fontSize: ss(18) }} className="font-title mb-md font-semibold">
              {t('home.marketplacePicks', 'Marketplace Picks')}
@@ -657,6 +659,7 @@ const HomeScreen = () => {
               ))}
            </View>
         </View>
+        )}
       </ScrollView>
 
       {/* Search Modal */}

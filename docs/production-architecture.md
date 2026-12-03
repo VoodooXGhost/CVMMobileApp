@@ -23,6 +23,9 @@
   customer eligibility, authoritative charging terms, and an approved target.
   Loyalty-point redemption rows and campaign names are not substitutes for
   commercial offers or USSD approval.
+- The same Play Home session showed no eligible campaigns and no static product
+  cards. Its empty “Marketplace Picks” heading and category chip were removed;
+  the Home shelf now renders only when normalized CVM offers exist.
 
 ### Customer Feed Normalization Guardrails
 
@@ -37,7 +40,7 @@
   safe, provides a valid target, and explicitly confirms eligibility. The app
   records the attempt before OS handoff and never treats handoff as purchase
   success.
-- Verification on this revision: `npm run ci:check` (22 campaign tests,
+- Verification on this revision: `npm run ci:check` (23 campaign tests,
   analytics contract check, Expo config typecheck) and
   `npx tsc --noEmit --pretty false` passed. The desktop had no ADB-connected
   device at this check; BlueStacks was verified through its visible UI.
