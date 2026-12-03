@@ -12,11 +12,21 @@
   `1899be25692ae3a3bdd4af0a39a6c0f9bc5a28e2429b976dd4be56235a487a05`.
   Mobile source changes after that build require a new version code and the
   registered Play upload key; version `4` must not be reused.
+- Built a signed version-code `5` release candidate at
+  `builds/tmcel-play-5.aab`; SHA-256:
+  `1758414c2b1155c3fa263361067a5b89d10bc0614948fe4baead20442b038596`.
+  It passed Bundletool validation, declares package `mz.tmcel.superapp` and
+  target SDK `36`, embeds `https://apigw2.tmcel.mz`, disables cleartext traffic,
+  and its upload certificate matches the registered certificate fingerprint.
+  All 88 bundled native libraries passed the ELF load-segment 16 KB alignment
+  check; a generated universal APK passed `zipalign -c -P 16 4`. This is a
+  locally verified candidate, not uploaded or rolled out to Play.
 - The public endpoint `https://apigw2.tmcel.mz/api/v1/health` currently returns
   HTTP `403` from the public WAF with certificate verification successful.
-  Internal/VPN success does not establish off-VPN Play readiness. Do not bypass
-  TLS, embed an IP address, use HTTP, or weaken the WAF policy to work around
-  this response.
+  The direct WAF probe used the physical `en0` route, not the internal `utun4`
+  VPN route. This does not establish off-VPN app readiness. Do not bypass TLS,
+  embed an IP address, use HTTP, or weaken the WAF policy to work around this
+  response.
 - The current CVM production data has no approved customer-visible commercial
   mobile offer or item-specific USSD authorization. The Store therefore stays
   empty by design until CVM records explicit visibility, active lifecycle,
@@ -41,9 +51,10 @@
   records the attempt before OS handoff and never treats handoff as purchase
   success.
 - Verification on this revision: `npm run ci:check` (23 campaign tests,
-  analytics contract check, Expo config typecheck) and
-  `npx tsc --noEmit --pretty false` passed. The desktop had no ADB-connected
-  device at this check; BlueStacks was verified through its visible UI.
+  analytics contract check, Expo config typecheck),
+  `npx tsc --noEmit --pretty false`, and release bundle validation passed. The
+  desktop had no ADB-connected device at this check; BlueStacks was verified
+  through its visible UI.
 
 ## Customer Campaign and Offer Phone-Menu Handoff
 
