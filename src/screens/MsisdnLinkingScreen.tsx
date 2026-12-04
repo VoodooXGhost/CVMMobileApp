@@ -44,9 +44,7 @@ const MsisdnLinkingScreen: React.FC<Props> = ({ route, navigation }) => {
       Alert.alert(t('common.error'), t('login.enterValidMsisdn', 'Please enter a valid Tmcel number.'));
       return;
     }
-    // Mock OTP sending
-    setIsOtpSent(true);
-    Alert.alert(t('common.success'), t('login.otpSent', 'OTP sent to your number. (Mock: any 4 digits)'));
+    Alert.alert(t('common.error'), t('login.verificationUnavailable', 'Account linking verification is not available yet.'));
   };
 
   const handleLinkAccount = async () => {

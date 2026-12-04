@@ -5,6 +5,7 @@ import { getZeroRateRequestHeaders, runtimeConfig } from '../config/runtime';
 import { invalidateAuthSession, refreshAuthSession } from './session';
 import { normalizeLoyaltyPayload } from './loyalty';
 import { normalizeGamesPayload } from './games';
+import { normalizeUsagePayload } from './usageSummary';
 import {
   CUSTOMER_CAMPAIGNS_FEED_PATHS,
   CUSTOMER_OFFERS_FEED_PATHS,
@@ -273,11 +274,7 @@ const normalizeBundlesData = (raw: any) => {
 };
 
 const normalizeUsageData = (raw: any) => {
-  const source = raw?.data ?? raw ?? {};
-  return {
-    usage_history: toArray(source.usage_history),
-    linked_lines: toArray(source.linked_lines),
-  };
+  return normalizeUsagePayload(raw);
 };
 
 const normalizeNotificationsData = (raw: any) => {

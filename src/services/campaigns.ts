@@ -122,6 +122,41 @@ const safeCustomerCopy = (value: any, fallback = '') => {
   return INTERNAL_CAMPAIGN_COPY.test(text) ? '' : text;
 };
 
+const customerDisplay = (item: any) => safeObject(item?.customer_display);
+const customerTitle = (item: any) => safeCustomerCopy(
+  item?.customer_title ?? customerDisplay(item).title ?? item?.title ?? item?.name,
+);
+const customerSummary = (item: any) => safeCustomerCopy(
+  customerDisplay(item).summary ?? item?.summary ?? item?.description,
+);
+const customerBenefit = (item: any) => safeCustomerCopy(
+  customerDisplay(item).benefit ?? item?.benefit ?? item?.reward ?? item?.offer_value,
+);
+const customerValidity = (item: any) => safeCustomerCopy(
+  customerDisplay(item).validity ?? customerDisplay(item).valid_for ?? item?.validity ?? item?.valid_for,
+);
+const customerPrice = (item: any) => customerDisplay(item).price ?? item?.price ?? item?.amount ?? item?.value;
+const customerCurrency = (item: any) => safeText(
+  customerDisplay(item).currency ?? item?.currency ?? item?.price_currency ?? item?.unit,
+).toUpperCase();
+
+const hasOfferCustomerTerms = (item: any) => {
+  const price = Number(customerPrice(item));
+  return Boolean(
+    customerTitle(item) && customerSummary(item) && customerBenefit(item) && customerValidity(item) &&
+      customerCurrency(item) && Number.isFinite(price) && price >= 0,
+  );
+};
+
+const hasCampaignCustomerTerms = (item: any) => {
+  const priceValue = customerPrice(item);
+  const hasPrice = priceValue !== undefined && priceValue !== null && String(priceValue).trim() !== '';
+  const price = Number(priceValue);
+  const hasPricedTerms = hasPrice && Number.isFinite(price) && price >= 0 && Boolean(customerCurrency(item));
+  return Boolean(customerTitle(item) && customerSummary(item) &&
+    (customerBenefit(item) || customerValidity(item) || hasPricedTerms));
+};
+
 const normalizeStatus = (item: any) => {
   const suppliedStatus = safeText(
     item?.mobile_status ?? item?.campaign_status ?? item?.lifecycle_status ?? item?.status ?? item?.state,
@@ -192,7 +227,7 @@ export const isCustomerVisibleOffer = (item: any) => {
 };
 
 export const normalizeCustomerOffers = (items: any[]) =>
-  (Array.isArray(items) ? items : []).filter(isCustomerVisibleOffer);
+  (Array.isArray(items) ? items : []).filter((item) => isCustomerVisibleOffer(item) && hasOfferCustomerTerms(item));
 
 export const shouldShowMarketplacePicks = (offers: unknown): offers is any[] =>
   Array.isArray(offers) && offers.length > 0;
@@ -211,6 +246,26 @@ export const getCampaignFeedState = ({
   if (isFetching && itemCount === 0) return 'loading';
   return itemCount > 0 ? 'ready' : 'empty';
 };
+
+/** Derive each feed's state separately so one successful request cannot mask the other. */
+export const getMarketplaceFeedStates = ({
+  campaignIsFetching,
+  campaignIsError,
+  campaignCount,
+  offersAreFetching,
+  offersHaveError,
+  offerCount,
+}: {
+  campaignIsFetching: boolean;
+  campaignIsError: boolean;
+  campaignCount: number;
+  offersAreFetching: boolean;
+  offersHaveError: boolean;
+  offerCount: number;
+}) => ({
+  campaigns: getCampaignFeedState({ isFetching: campaignIsFetching, isError: campaignIsError, itemCount: campaignCount }),
+  offers: getCampaignFeedState({ isFetching: offersAreFetching, isError: offersHaveError, itemCount: offerCount }),
+});
 
 const normalizeEligibility = (item: any): boolean | null => {
   const eligibilityPayload = safeObject(item?.eligibility);
@@ -257,7 +312,9 @@ export const isCustomerVisibleCampaign = (item: any) => {
     normalizeEligibility(item) === false;
 
   if (isExplicitlyHidden) return false;
-  return (ACTIVE_STATUSES.has(status) || (!status && activeFlag)) && isNotExpiredOrScheduled(item);
+  return (ACTIVE_STATUSES.has(status) || (!status && activeFlag)) &&
+    isNotExpiredOrScheduled(item) &&
+    hasCampaignCustomerTerms(item);
 };
 
 export const normalizeCampaignItem = (item: any, index = 0): CampaignItem => {
@@ -299,30 +356,30 @@ export const normalizeCampaignItem = (item: any, index = 0): CampaignItem => {
         ...(menuInstructions ? { menu_instructions: menuInstructions } : {}),
       }
     : {};
-  const customerDisplay = safeObject(item?.customer_display);
+  const customerDisplayFields = customerDisplay(item);
   const categoryValue = safeText(
-    item?.customer_category ?? customerDisplay.category ?? item?.mobile_category ?? item?.category ?? item?.type,
+    item?.customer_category ?? customerDisplayFields.category ?? item?.mobile_category ?? item?.category ?? item?.type,
     '',
   ).toLowerCase();
   const category = CUSTOMER_CATEGORIES[categoryValue] ?? (item?.item_kind === 'offer' ? 'Offer' : 'Campaign');
   const customerEligibility = normalizeEligibility(item);
-  const safeTitle = safeCustomerCopy(item?.customer_title ?? customerDisplay.title ?? item?.title ?? item?.name);
+  const safeTitle = customerTitle(item);
 
   return {
     id: safeText(item?.id, `campaign-${index + 1}`),
     item_kind: item?.item_kind === 'offer' ? 'offer' : 'campaign',
-    title: safeTitle || (item?.item_kind === 'offer' ? 'Tmcel Offer' : 'Tmcel Campaign'),
-    summary: safeCustomerCopy(customerDisplay.summary ?? item?.summary ?? item?.description),
+    title: safeTitle,
+    summary: customerSummary(item),
     category,
     priority: safeText(item?.priority, 'normal'),
     status: normalizeStatus(item),
     expiry: safeText(item?.expiry ?? item?.expires_at ?? item?.end_date, ''),
     eligibility: customerEligibility === true ? 'Available to you.' : customerEligibility === false ? 'Not currently available.' : 'Eligibility may apply.',
     customer_eligible: customerEligibility,
-    benefit: safeCustomerCopy(customerDisplay.benefit ?? item?.benefit ?? item?.reward ?? item?.offer_value),
+    benefit: customerBenefit(item),
     price: customerPrice,
-    currency: safeText(customerDisplay.currency, '').toUpperCase(),
-    validity: safeCustomerCopy(customerDisplay.validity ?? customerDisplay.valid_for),
+    currency: customerCurrency(item),
+    validity: customerValidity(item),
     menu_instructions: menuInstructions,
     cta_label: isCustomerSafeAction ? safeText(item?.cta_label ?? customerAction.label, 'Continue via Tmcel') : 'View Details',
     action_type: isCustomerSafeAction ? 'ussd' : 'none',
@@ -338,7 +395,7 @@ export const normalizeCampaignItem = (item: any, index = 0): CampaignItem => {
 };
 
 function customerDisplayPrice(item: any): number | string | undefined {
-  const value = safeObject(item?.customer_display).price;
+  const value = customerPrice(item);
   return typeof value === 'number' && Number.isFinite(value)
     ? value
     : typeof value === 'string' && value.trim()
@@ -351,8 +408,18 @@ export const normalizeOfferAsCampaignItem = (item: any, index = 0): CampaignItem
     {
       ...safeObject(item),
       item_kind: 'offer',
-      title: item?.title ?? item?.name,
-      summary: item?.summary ?? item?.description,
+      customer_title: customerTitle(item),
+      title: customerTitle(item),
+      summary: customerSummary(item),
+      customer_display: {
+        ...customerDisplay(item),
+        title: customerTitle(item),
+        summary: customerSummary(item),
+        benefit: customerBenefit(item),
+        price: customerPrice(item),
+        currency: customerCurrency(item),
+        validity: customerValidity(item),
+      },
       status: item?.lifecycle_status ?? item?.status,
       visible_to_mobile: item?.visible_to_mobile ?? item?.customer_visible,
       customer_action: item?.customer_action,
@@ -365,8 +432,8 @@ export const normalizeOfferAsCampaignItem = (item: any, index = 0): CampaignItem
 
 export const normalizeCustomerOfferForDisplay = (item: any, index = 0) => {
   const normalized = normalizeOfferAsCampaignItem(item, index);
-  const price = item?.price ?? item?.amount ?? item?.value;
-  const currency = safeText(item?.currency ?? item?.price_currency ?? item?.unit, '').toUpperCase();
+  const price = customerPrice(item);
+  const currency = customerCurrency(item);
   // Keep only the validated USSD payload so details normalization cannot lose approval state.
   const customerAction = normalized.customer_action_enabled
     ? {
@@ -381,18 +448,17 @@ export const normalizeCustomerOfferForDisplay = (item: any, index = 0) => {
     id: normalized.id,
     title: normalized.title,
     description: normalized.summary,
+    benefit: normalized.benefit,
     category: normalized.category,
     status: normalized.status,
-    is_active: true,
-    visible_to_mobile: true,
-    eligibility: {
-      is_eligible: normalized.customer_eligible,
-      status: normalized.customer_eligible === true ? 'eligible' : normalized.customer_eligible === false ? 'ineligible' : 'unknown',
-    },
+    is_active: item?.is_active ?? item?.active,
+    visible_to_mobile: item?.visible_to_mobile ?? item?.customer_visible ?? item?.mobile_visible,
+    eligibility: item?.eligibility,
     customer_eligible: normalized.customer_eligible,
     expiry: normalized.expiry,
     price: typeof price === 'number' || typeof price === 'string' ? price : undefined,
     currency: currency || undefined,
+    validity: normalized.validity,
     customer_action_enabled: normalized.customer_action_enabled,
     cta_label: normalized.cta_label,
     action_type: normalized.action_type,

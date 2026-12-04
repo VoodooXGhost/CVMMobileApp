@@ -31,7 +31,12 @@ export default function CampaignDetailModal({ visible, onClose, campaign, onCust
             <Text style={{ fontSize: ss(18), fontWeight: '700', color: Colors.primary }}>
               {t('campaign.details', 'Campaign / Offer Details')}
             </Text>
-            <TouchableOpacity onPress={onClose}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={t('common.close', 'Close')}
+              style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}
+              onPress={onClose}
+            >
               <X size={24} color={Colors.primary} />
             </TouchableOpacity>
           </View>

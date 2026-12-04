@@ -52,7 +52,13 @@ export default function CampaignCard({ campaign, onPressAction, onToggleSave }: 
           </Text>
         </View>
 
-        <TouchableOpacity onPress={onToggleSave}>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={campaign.saved ? t('home.removeSavedCampaign', 'Remove saved campaign') : t('home.saveCampaign', 'Save campaign')}
+          accessibilityState={{ selected: campaign.saved }}
+          style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}
+          onPress={onToggleSave}
+        >
           <Bookmark size={rs(20)} color={campaign.saved ? Colors.primary : Colors.outline} fill={campaign.saved ? Colors.primary : 'transparent'} />
         </TouchableOpacity>
       </View>
@@ -83,9 +89,13 @@ export default function CampaignCard({ campaign, onPressAction, onToggleSave }: 
           </Text>
         ) : <View />}
         <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={`${campaign.customer_action_enabled ? campaign.cta_label : t('campaign.viewDetails', 'View Details')}: ${campaign.title}`}
           onPress={onPressAction}
           style={{
             backgroundColor: Colors.cta_primary_bg,
+            minHeight: 48,
+            justifyContent: 'center',
             paddingVertical: ss(8),
             paddingHorizontal: ss(16),
             borderRadius: ss(8),

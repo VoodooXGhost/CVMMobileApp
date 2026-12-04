@@ -9,6 +9,7 @@ import BillPayModal from '../components/BillPayModal';
 import { track } from '../services/analytics';
 import { useI18n } from '../services/i18n';
 import { formatMznCurrency } from '../services/formatters';
+import { getAuthoritativeAirtimeBalance, getAuthoritativeDataBalance } from '../services/balances';
 import { useResponsiveScale } from '../hooks/useResponsiveScale';
 import { useWindowSizeClass } from '../hooks/useWindowSizeClass';
 import { getResponsiveLayout, getResponsiveSpacing } from '../theme/responsive';
@@ -27,7 +28,7 @@ const WalletScreen = () => {
   const { data: homeResponse, isLoading: isHomeLoading, error: homeError, refetch: refetchHome } = useGetHomeDataQuery(undefined, {
     refetchOnMountOrArgChange: true,
   });
-  const { data: airtimeBalanceResponse, refetch: refetchAirtimeBalance } = useGetAirtimeBalanceQuery(undefined, {
+  const { data: airtimeBalanceResponse, isFetching: isAirtimeBalanceFetching, refetch: refetchAirtimeBalance } = useGetAirtimeBalanceQuery(undefined, {
     refetchOnMountOrArgChange: true,
   });
   const { data: transactionsResponse, refetch: refetchTransactions } = useGetTransactionsQuery(undefined, {
@@ -84,15 +85,9 @@ const WalletScreen = () => {
 
   const homeData = homeResponse?.data ?? homeResponse ?? {};
   const profile = homeData?.profile ?? {};
-  const airtimeBalancePayload = airtimeBalanceResponse?.data ?? airtimeBalanceResponse ?? {};
-  const resolvedAirtimeBalance = airtimeBalancePayload?.airtimeBalance
-    ?? airtimeBalancePayload?.airtime_balance
-    ?? profile?.balances?.airtime;
-  const airtimeBalance = Number.isFinite(Number(resolvedAirtimeBalance))
-    ? Number(resolvedAirtimeBalance)
-    : 0;
-  const dataBalance = profile?.balances?.data || '0GB';
-  const subscriberTier = homeData?.loyalty?.current_tier || 'Gold';
+  const airtimeBalance = getAuthoritativeAirtimeBalance(airtimeBalanceResponse);
+  const dataBalance = getAuthoritativeDataBalance(airtimeBalanceResponse);
+  const subscriberTier = homeData?.loyalty?.current_tier;
   const transactionsPayload = transactionsResponse?.data ?? transactionsResponse ?? {};
   const safeTransactions = Array.isArray(transactionsPayload?.transactions)
     ? transactionsPayload.transactions.filter((tx: any) => String(tx?.type || '').includes('airtime') || String(tx?.type || '').includes('bill'))
@@ -133,34 +128,54 @@ const WalletScreen = () => {
           className="p-md bg-surface-container-lowest rounded-xl shadow-sm mb-lg border border-outline-variant"
         >
           <Text style={{ fontSize: ss(12) }} className="font-label text-on-surface-variant opacity-60 uppercase">{t('wallet.airtimeBalance', 'Airtime Balance')}</Text>
-          <Text style={{ fontSize: ss(30) }} className="font-display text-on-surface font-black mt-1">{formatMznCurrency(airtimeBalance, language)}</Text>
+          <Text style={{ fontSize: ss(30) }} className="font-display text-on-surface font-black mt-1">
+            {airtimeBalance !== null
+              ? formatMznCurrency(airtimeBalance, language)
+              : isAirtimeBalanceFetching
+                ? t('wallet.balanceLoading', 'Loading balance...')
+                : t('wallet.balanceUnavailable', 'Balance unavailable')}
+          </Text>
           
           <View className="mt-3 pt-3 border-t border-outline-variant flex-row justify-between">
             <View>
               <Text style={{ fontSize: ss(10) }} className="font-caption text-on-surface-variant uppercase">{t('wallet.airtime', 'Airtime')}</Text>
-              <Text style={{ fontSize: ss(14) }} className="font-title text-on-surface font-bold mt-0.5">{airtimeBalance.toFixed(2)} MT</Text>
+              <Text style={{ fontSize: ss(14) }} className="font-title text-on-surface font-bold mt-0.5">
+                {airtimeBalance !== null ? `${airtimeBalance.toFixed(2)} MT` : t('wallet.balanceUnavailable', 'Balance unavailable')}
+              </Text>
             </View>
             <View>
               <Text style={{ fontSize: ss(10) }} className="font-caption text-on-surface-variant uppercase">{t('wallet.data', 'Data')}</Text>
-              <Text style={{ fontSize: ss(14) }} className="font-title text-on-surface font-bold mt-0.5">{dataBalance}</Text>
+              <Text style={{ fontSize: ss(14) }} className="font-title text-on-surface font-bold mt-0.5">
+                {dataBalance ?? t('wallet.balanceUnavailable', 'Balance unavailable')}
+              </Text>
             </View>
             <View>
               <Text style={{ fontSize: ss(10) }} className="font-caption text-on-surface-variant uppercase">{t('wallet.tier', 'Subscriber Tier')}</Text>
-              <Text style={{ fontSize: ss(14) }} className="font-title text-secondary font-bold mt-0.5">{subscriberTier}</Text>
+              <Text style={{ fontSize: ss(14) }} className="font-title text-secondary font-bold mt-0.5">
+                {subscriberTier || t('common.unavailable', language === 'pt' ? 'Indisponivel' : 'Not available')}
+              </Text>
             </View>
           </View>
         </MotiView>
 
         {/* Action Grid */}
         <View className="flex-row justify-between mb-lg">
-          <TouchableOpacity className="items-center flex-1 active:scale-95" onPress={handleAirtimePurchaseUnavailable}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('wallet.buyAirtimeShort', 'Buy Airtime')} className="items-center flex-1 active:scale-95" onPress={handleAirtimePurchaseUnavailable}>
             <View style={{ width: rs(54), height: rs(54) }} className="rounded-[20px] bg-primary-container justify-center items-center mb-2 shadow-sm">
               <Smartphone color="#111316" size={rs(22)} />
             </View>
             <Text style={{ fontSize: ss(10) }} className="font-caption font-bold text-on-surface-variant uppercase">{t('wallet.buyAirtimeShort', 'Buy Airtime')}</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity className="items-center flex-1 active:scale-95" onPress={() => setTransferAirtimeVisible(true)}>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={t('wallet.transferAirtimeShort', 'Transfer Airtime')}
+            accessibilityState={{ disabled: airtimeBalance === null }}
+            className="items-center flex-1 active:scale-95"
+            onPress={() => airtimeBalance === null
+              ? Alert.alert(t('wallet.serviceUnavailable', 'Service unavailable'), t('wallet.balanceUnavailable', 'Balance unavailable'))
+              : setTransferAirtimeVisible(true)}
+          >
             <View style={{ width: rs(54), height: rs(54) }} className="rounded-[20px] bg-[#ECFCCB] justify-center items-center mb-2 shadow-sm">
               <Repeat2 color="#3F6212" size={rs(22)} />
             </View>
@@ -169,7 +184,7 @@ const WalletScreen = () => {
         </View>
 
         <View className="flex-row justify-start mb-lg">
-          <TouchableOpacity className="items-center flex-1 active:scale-95" onPress={() => setBillVisible(true)}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('wallet.bills', 'Bills')} className="items-center flex-1 active:scale-95" onPress={() => setBillVisible(true)}>
             <View style={{ width: rs(54), height: rs(54) }} className="rounded-[20px] bg-[#E0F2FE] justify-center items-center mb-2 shadow-sm">
               <Receipt color="#0369A1" size={rs(22)} />
             </View>
@@ -222,7 +237,7 @@ const WalletScreen = () => {
           visible={transferAirtimeVisible}
           onClose={() => setTransferAirtimeVisible(false)}
           onSuccess={refetchAirtimeBalance}
-          airtimeBalance={airtimeBalance}
+          airtimeBalance={airtimeBalance ?? 0}
           senderMsisdn={currentMsisdn}
         />
         <BillPayModal visible={billVisible} onClose={() => setBillVisible(false)} />

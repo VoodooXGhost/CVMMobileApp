@@ -38,6 +38,7 @@ const {
   normalizeCustomerOfferForDisplay,
   shouldShowMarketplacePicks,
   getCampaignFeedState,
+  getMarketplaceFeedStates,
   CUSTOMER_CAMPAIGNS_FEED_PATHS,
   CUSTOMER_OFFERS_FEED_PATHS,
   normalizeCustomerMarketplaceOffers,
@@ -52,6 +53,31 @@ test('campaign feed state prioritizes a connection error over stale cached items
   assert.equal(getCampaignFeedState({ isFetching: false, isError: false, itemCount: 2 }), 'ready');
 });
 
+test('marketplace reports campaign loading and failure independently of offer success', () => {
+  assert.deepEqual(
+    getMarketplaceFeedStates({
+      campaignIsFetching: false,
+      campaignIsError: true,
+      campaignCount: 0,
+      offersAreFetching: false,
+      offersHaveError: false,
+      offerCount: 2,
+    }),
+    { campaigns: 'error', offers: 'ready' },
+  );
+  assert.deepEqual(
+    getMarketplaceFeedStates({
+      campaignIsFetching: true,
+      campaignIsError: false,
+      campaignCount: 0,
+      offersAreFetching: false,
+      offersHaveError: false,
+      offerCount: 1,
+    }),
+    { campaigns: 'loading', offers: 'ready' },
+  );
+});
+
 test('customer campaign and offer feeds use only the canonical CVM mobile endpoints', () => {
   assert.deepEqual(CUSTOMER_CAMPAIGNS_FEED_PATHS, ['/api/v1/mobile/v1/campaigns']);
   assert.deepEqual(CUSTOMER_OFFERS_FEED_PATHS, ['/api/v1/mobile/v1/offers']);
@@ -61,7 +87,7 @@ test('marketplace offer normalization reads only the shared CVM offers feed', ()
   const payload = {
     data: {
       offers: [
-        { id: 15, title: 'CVM Data Bundle', status: 'active', is_active: true, visible_to_mobile: true, customer_eligible: true, currency: 'MZN', price: 20 },
+        { id: 15, title: 'CVM Data Bundle', description: 'High-speed data for 1 day', benefit: '2GB data', validity: '1 day', status: 'active', is_active: true, visible_to_mobile: true, customer_eligible: true, currency: 'MZN', price: 20 },
         { id: 16, title: 'Expired Bundle', status: 'expired', is_active: false, visible_to_mobile: true, customer_eligible: true, price: 10 },
       ],
     },
@@ -108,8 +134,8 @@ test('does not treat a canonical active status as overriding a scheduled categor
 test('keeps active campaigns and does not expose lifecycle labels as categories', () => {
   const feed = normalizeCampaignFeed({
     campaigns: [
-      { id: 'active-1', title: 'Current promo', status: 'active', type: 'active', visible_to_mobile: true, is_eligible: true },
-      { id: 'running-1', title: 'Running promo', status: 'running', type: 'retention', visible_to_mobile: true, is_eligible: true },
+      { id: 'active-1', title: 'Current promo', summary: 'Current customer promotion', benefit: 'Bonus data', status: 'active', type: 'active', visible_to_mobile: true, is_eligible: true },
+      { id: 'running-1', title: 'Running promo', summary: 'Current customer promotion', benefit: 'Bonus minutes', status: 'running', type: 'retention', visible_to_mobile: true, is_eligible: true },
     ],
   });
 
@@ -120,7 +146,7 @@ test('keeps active campaigns and does not expose lifecycle labels as categories'
 
 test('filters non-live and expired offers before normalizing customer cards', () => {
   const offers = normalizeCustomerOffers([
-    { id: 'live', title: 'Live data offer', status: 'running', category: 'data', visible_to_mobile: true, is_eligible: true },
+    { id: 'live', title: 'Live data offer', description: 'Data bundle for 1 day', benefit: '2GB data', validity: '1 day', price: 20, currency: 'MZN', status: 'running', category: 'data', visible_to_mobile: true, is_eligible: true },
     { id: 'scheduled', title: 'Upcoming offer', status: 'scheduled' },
     { id: 'hidden', title: 'Internal offer', visible_to_mobile: false },
     { id: 'expired', title: 'Expired offer', expires_at: '2020-01-01T00:00:00Z' },
@@ -128,6 +154,55 @@ test('filters non-live and expired offers before normalizing customer cards', ()
 
   assert.deepEqual(offers.map((offer) => offer.id), ['live']);
   assert.equal(offers[0].title, 'Live data offer');
+});
+
+test('rejects active offers without explicit title or customer terms', () => {
+  const offers = normalizeCustomerOffers([
+    { id: 'missing-title', status: 'active', is_active: true, visible_to_mobile: true, description: 'Valid terms', benefit: '2GB data', validity: '1 day', price: 20, currency: 'MZN' },
+    { id: 'missing-summary', title: 'Unnamed details', status: 'active', is_active: true, visible_to_mobile: true, benefit: '2GB data', validity: '1 day', price: 20, currency: 'MZN' },
+    { id: 'missing-benefit', title: 'Incomplete offer', description: 'A data offer', status: 'active', is_active: true, visible_to_mobile: true, validity: '1 day', price: 20, currency: 'MZN' },
+    { id: 'missing-currency', title: 'Unpriced unit', description: 'A data offer', benefit: '2GB data', validity: '1 day', price: 20, status: 'active', is_active: true, visible_to_mobile: true },
+    { id: 'complete', title: '2GB Data', description: 'High-speed data bundle', benefit: '2GB data', validity: '1 day', price: 20, currency: 'MZN', status: 'active', is_active: true, visible_to_mobile: true },
+  ]);
+
+  assert.deepEqual(offers.map((offer) => offer.id), ['complete']);
+  const [displayOffer] = normalizeCustomerMarketplaceOffers({ offers });
+  assert.equal(displayOffer.title, '2GB Data');
+  assert.equal(displayOffer.description, 'High-speed data bundle');
+});
+
+test('rejects active campaigns without explicit customer-facing title and terms', () => {
+  const feed = normalizeCampaignFeed({
+    campaigns: [
+      { id: 'missing-title', status: 'active', visible_to_mobile: true, summary: 'A current offer', benefit: 'More data' },
+      { id: 'missing-terms', title: 'Current promotion', status: 'active', visible_to_mobile: true },
+      { id: 'complete', customer_title: 'Malta M', status: 'active', visible_to_mobile: true, customer_display: { summary: 'Affordable all-network bundle', benefit: '32 minutes and 40 SMS', validity: '1 day' } },
+    ],
+  });
+
+  assert.deepEqual(feed.campaigns.map((campaign) => campaign.id), ['complete']);
+  assert.equal(feed.campaigns[0].title, 'Malta M');
+});
+
+test('authoritative airtime resolver never substitutes profile or zero values', () => {
+  const balanceSource = fs.readFileSync(path.join(__dirname, '../src/services/balances.ts'), 'utf8');
+  const balanceCompiled = typescript.transpileModule(balanceSource, {
+    compilerOptions: {
+      module: typescript.ModuleKind.CommonJS,
+      target: typescript.ScriptTarget.ES2020,
+    },
+  }).outputText;
+  const balanceModule = { exports: {} };
+  new Function('require', 'exports', 'module', balanceCompiled)(require, balanceModule.exports, balanceModule);
+  const { getAuthoritativeAirtimeBalance, getAuthoritativeDataBalance } = balanceModule.exports;
+
+  assert.equal(getAuthoritativeAirtimeBalance(undefined), null);
+  assert.equal(getAuthoritativeAirtimeBalance({ data: { airtimeBalance: '' } }), null);
+  assert.equal(getAuthoritativeAirtimeBalance({ data: { airtime_balance: 'unknown' } }), null);
+  assert.equal(getAuthoritativeAirtimeBalance({ data: { airtimeBalance: '142.50' } }), 142.5);
+  assert.equal(getAuthoritativeAirtimeBalance({ airtime_balance: 20 }), 20);
+  assert.equal(getAuthoritativeDataBalance({ profile: { balances: { data: '4.2 GB' } } }), null);
+  assert.equal(getAuthoritativeDataBalance({ data: { data_balance: '4.2 GB' } }), '4.2 GB');
 });
 
 test('hides the Home marketplace-picks section when CVM has no approved offers', () => {
@@ -144,6 +219,11 @@ test('retains the CVM-approved USSD action from offer card through details norma
     is_active: true,
     visible_to_mobile: true,
     eligibility: { is_eligible: true, status: 'eligible' },
+    description: 'Current data bundle',
+    benefit: '2GB data',
+    validity: '1 day',
+    price: 20,
+    currency: 'MZN',
     customer_action_enabled: true,
     customer_action: {
       type: 'ussd',
@@ -167,11 +247,13 @@ test('requires explicit visibility and keeps unknown eligibility details-only', 
     { id: 'missing-visibility', status: 'active', is_active: true, eligibility: { is_eligible: true } },
     {
       id: 'missing-eligibility', status: 'active', is_active: true, visible_to_mobile: true,
+      title: 'Current Data Bundle', description: 'Data for customers', benefit: '2GB data', validity: '1 day', price: 20, currency: 'MZN',
       customer_action_enabled: true,
       customer_action: { type: 'ussd', enabled: true, customer_safe: true, payload: { ussd_code: '*123#' } },
     },
     {
       id: 'approved', status: 'active', is_active: true, visible_to_mobile: true,
+      title: 'Current Data Bundle', description: 'Data for customers', benefit: '2GB data', validity: '1 day', price: 20, currency: 'MZN',
       eligibility: { is_eligible: true },
     },
   ]);
@@ -184,7 +266,7 @@ test('requires explicit visibility and keeps unknown eligibility details-only', 
 
 test('keeps deactivated money and loyalty rewards out of customer offers', () => {
   const offers = normalizeCustomerOffers([
-    { id: 'bundle', title: 'Data bundle', status: 'active', category: 'data', visible_to_mobile: true, is_eligible: true },
+    { id: 'bundle', title: 'Data bundle', description: 'High-speed internet bundle', benefit: '2GB data', validity: '1 day', price: 20, currency: 'MZN', status: 'active', category: 'data', visible_to_mobile: true, is_eligible: true },
     { id: 'momo', title: 'MoMo Cash Reward MZN 50', status: 'active', category: 'rewards' },
     { id: 'loyalty', title: 'Weekly Bonus', status: 'running', reward_type: 'YelloMola' },
   ]);
@@ -204,7 +286,7 @@ test('normalizes offer card copy and drops operator metadata before display', ()
     price: 20,
   });
 
-  assert.equal(offer.title, 'Tmcel Offer');
+  assert.equal(offer.title, '');
   assert.equal(offer.description, '');
   assert.equal(offer.category, 'Offer');
   assert.equal(offer.price, 20);
@@ -235,6 +317,103 @@ test('preserves the CVM offer currency instead of assuming MZN', () => {
   assert.equal(offer.currency, 'POINTS');
 });
 
+test('usage insights stay unavailable unless CVM marks carrier history authoritative', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../src/services/usageSummary.ts'), 'utf8');
+  const compiledUsage = typescript.transpileModule(source, {
+    compilerOptions: { module: typescript.ModuleKind.CommonJS, target: typescript.ScriptTarget.ES2020 },
+  }).outputText;
+  const usageModule = { exports: {} };
+  new Function('require', 'exports', 'module', compiledUsage)(require, usageModule.exports, usageModule);
+
+  const { normalizeUsagePayload, summarizeUsage } = usageModule.exports;
+  assert.deepEqual(normalizeUsagePayload({ data: {
+    usage_status: 'unavailable', usage_history: [], linked_lines: ['258833356033'],
+  } }), {
+    usage_status: 'unavailable', usage_history: [], linked_lines: ['258833356033'],
+  });
+  assert.deepEqual(summarizeUsage({ usage_history: [], linked_lines: ['258833356033'] }), {
+    linkedLineCount: 1,
+    averageDataGb: null,
+    dailyUsage: [],
+  });
+  assert.deepEqual(summarizeUsage({
+    usage_status: 'unavailable',
+    usage_history: [{ data_mb: 1024 }],
+    linked_lines: [],
+  }), { linkedLineCount: 0, averageDataGb: null, dailyUsage: [] });
+  assert.deepEqual(summarizeUsage({
+    usage_status: 'available',
+    usage_history: [{ data_mb: 1024 }, { data_mb: 512 }],
+    linked_lines: ['258833356033'],
+  }), {
+    linkedLineCount: 1,
+    averageDataGb: '0.8',
+    dailyUsage: [{ data_mb: 1024 }, { data_mb: 512 }],
+  });
+});
+
+test('wallet verification and account linking never report mocked success', async () => {
+  const hookSource = fs.readFileSync(path.join(__dirname, '../src/hooks/useBiometricAuth.ts'), 'utf8');
+  const compiledHook = typescript.transpileModule(hookSource, {
+    compilerOptions: { module: typescript.ModuleKind.CommonJS, target: typescript.ScriptTarget.ES2020 },
+  }).outputText;
+  const hookModule = { exports: {} };
+  new Function('require', 'exports', 'module', compiledHook)(
+    (name) => name === 'react'
+      ? { useCallback: (fn) => fn, useState: (value) => [value, () => {}] }
+      : { logger: { log() {} } },
+    hookModule.exports,
+    hookModule,
+  );
+  assert.equal(await hookModule.exports.useBiometricAuth().authenticate(), false);
+
+  const walletAccess = fs.readFileSync(path.join(__dirname, '../src/services/walletAccess.ts'), 'utf8');
+  assert.doesNotMatch(walletAccess, /mock-biometric-accepted/);
+  assert.match(walletAccess, /ensureWalletAccess\s*=\s*async\s*\(biometricAssertion\?: string\)/);
+
+  const linkingScreen = fs.readFileSync(path.join(__dirname, '../src/screens/MsisdnLinkingScreen.tsx'), 'utf8');
+  assert.doesNotMatch(linkingScreen, /Mock: any 4 digits|Mock OTP sending/);
+});
+
+test('maps explicit nested CVM customer display terms without inventing missing values', () => {
+  const [offer] = normalizeCustomerMarketplaceOffers({
+    offers: [{
+      id: 'cvm-offer-terms',
+      item_kind: 'offer',
+      status: 'active',
+      is_active: true,
+      visible_to_mobile: true,
+      is_eligible: true,
+      customer_display: {
+        title: 'Malta M 10MT',
+        summary: 'Bundle for Tmcel customers',
+        benefit: '32 minutes and 40 SMS',
+        price: 10,
+        currency: 'MZN',
+        validity: '1 day',
+      },
+    }],
+  });
+
+  assert.equal(offer.title, 'Malta M 10MT');
+  assert.equal(offer.description, 'Bundle for Tmcel customers');
+  assert.equal(offer.benefit, '32 minutes and 40 SMS');
+  assert.equal(offer.price, 10);
+  assert.equal(offer.currency, 'MZN');
+  assert.equal(offer.validity, '1 day');
+
+  const [incomplete] = normalizeCustomerMarketplaceOffers({
+    offers: [{
+      id: 'missing-cvm-terms',
+      status: 'active',
+      is_active: true,
+      visible_to_mobile: true,
+      customer_display: { title: 'Incomplete' },
+    }],
+  });
+  assert.equal(incomplete, undefined);
+});
+
 test('formats offer points and only labels explicitly-MZN amounts as currency', () => {
   const formatterSource = fs.readFileSync(path.join(__dirname, '../src/services/formatters.ts'), 'utf8');
   const formatterCompiled = typescript.transpileModule(formatterSource, {
@@ -256,9 +435,9 @@ test('formats offer points and only labels explicitly-MZN amounts as currency', 
 test('retains eligibility evidence instead of labeling every campaign available', () => {
   const feed = normalizeCampaignFeed({
     campaigns: [
-      { id: 'eligible', status: 'active', visible_to_mobile: true, is_eligible: true },
+      { id: 'eligible', title: 'Current Offer', summary: 'Offer details', benefit: 'Bonus data', status: 'active', visible_to_mobile: true, is_eligible: true },
       { id: 'not-eligible', status: 'running', eligibility: 'Subscriber is not part of the target segment' },
-      { id: 'unknown', status: 'live', visible_to_mobile: true },
+      { id: 'unknown', title: 'Current Offer', summary: 'Offer details', validity: '1 day', status: 'live', visible_to_mobile: true },
     ],
   });
 
@@ -278,7 +457,7 @@ test('filters CVM campaigns explicitly marked ineligible in a nested eligibility
           message: 'Subscriber is not part of the target segment',
         },
       },
-      { id: 'eligible', status: 'running', visible_to_mobile: true, eligibility: { status: 'eligible', is_eligible: true, message: 'Eligible' } },
+      { id: 'eligible', title: 'Current Offer', summary: 'Offer details', benefit: 'Bonus data', status: 'running', visible_to_mobile: true, eligibility: { status: 'eligible', is_eligible: true, message: 'Eligible' } },
     ],
   });
 
@@ -397,7 +576,7 @@ test('removes internal CVM copy, lifecycle labels, and segment-targeting details
   });
 
   assert.equal(campaign.category, 'Campaign');
-  assert.equal(campaign.title, 'Tmcel Campaign');
+  assert.equal(campaign.title, '');
   assert.equal(campaign.summary, '');
   assert.equal(campaign.eligibility, 'Available to you.');
   assert.doesNotMatch(`${campaign.title} ${campaign.category} ${campaign.summary} ${campaign.eligibility}`, /scheduled|marketable|network|filter|audience criteria|upsell/i);

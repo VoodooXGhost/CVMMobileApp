@@ -32,6 +32,7 @@ import { useNavigation } from '@react-navigation/native';
 import { shouldTrackImpression, track } from '../services/analytics';
 import { useI18n } from '../services/i18n';
 import { formatMznCurrency, formatOfferPrice } from '../services/formatters';
+import { getAuthoritativeAirtimeBalance, getAuthoritativeDataBalance } from '../services/balances';
 import { platformStorage } from '../services/storage';
 import {
   CampaignItem,
@@ -60,7 +61,7 @@ const HomeScreen = () => {
   const { user } = useAuth();
   const navigation = useNavigation<any>();
   const { data: response, isLoading, error, refetch } = useGetHomeDataQuery();
-  const { data: airtimeBalanceResponse, refetch: refetchAirtimeBalance } = useGetAirtimeBalanceQuery(undefined, {
+  const { data: airtimeBalanceResponse, isFetching: isAirtimeBalanceFetching, refetch: refetchAirtimeBalance } = useGetAirtimeBalanceQuery(undefined, {
     refetchOnMountOrArgChange: true,
   });
   const {
@@ -106,11 +107,8 @@ const HomeScreen = () => {
   const homeData = response?.data || {};
   const { profile } = homeData;
   const campaigns = normalizeCampaignFeed(campaignResponse?.data).campaigns;
-  const airtimeBalancePayload = airtimeBalanceResponse?.data ?? airtimeBalanceResponse ?? {};
-  const resolvedAirtimeBalance = airtimeBalancePayload?.airtimeBalance
-    ?? airtimeBalancePayload?.airtime_balance
-    ?? profile?.balances?.airtime
-    ?? '0.00';
+  const resolvedAirtimeBalance = getAuthoritativeAirtimeBalance(airtimeBalanceResponse);
+  const resolvedDataBalance = getAuthoritativeDataBalance(airtimeBalanceResponse);
   const marketplacePayload = unwrapMarketplacePayload(marketplaceResponse);
   const safeOffers = normalizeCustomerMarketplaceOffers(marketplacePayload);
   const safeCategories = Array.from(new Set(safeOffers.map((offer) => offer.category).filter(Boolean)));
@@ -332,10 +330,10 @@ const HomeScreen = () => {
           <Image source={require('../../TmcelLogo.png')} style={{ width: layout.logoWidth, height: layout.logoHeight }} resizeMode="contain" />
         </View>
         <View className="flex-row gap-16">
-          <TouchableOpacity className="relative" onPress={() => setSearchVisible(true)}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('home.searchOffers', 'Search offers')} style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }} className="relative" onPress={() => setSearchVisible(true)}>
             <Search size={rs(20)} color="#1a1c1c" />
           </TouchableOpacity>
-          <TouchableOpacity className="relative" onPress={handleOpenNotifications}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('home.notificationsCardTitle', 'Notifications')} style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }} className="relative" onPress={handleOpenNotifications}>
             <Bell size={rs(20)} color="#1a1c1c" />
             {unreadVisibleCount > 0 ? <View className="absolute -top-[2px] -right-[2px] w-2 h-2 rounded-full bg-error border-2 border-surface" /> : null}
           </TouchableOpacity>
@@ -372,7 +370,12 @@ const HomeScreen = () => {
             <Text style={{ fontSize: ss(12) }} className="font-label font-black text-on-surface-variant">
               {t('home.myBalances', 'MY BALANCES')}
             </Text>
-            <TouchableOpacity onPress={() => refetch()}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={t('common.refresh', 'Refresh')}
+              onPress={() => { void refetch(); void refetchAirtimeBalance(); }}
+              style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 }}
+            >
               <Text style={{ fontSize: ss(12) }} className="font-label color-[#111316]">
                 {t('common.refresh', 'Refresh')}
               </Text>
@@ -382,7 +385,11 @@ const HomeScreen = () => {
           <View className="flex-row items-center justify-between mb-md">
             <View className="flex-1 items-center">
               <Text style={{ fontSize: ss(20) }} className="font-black text-on-surface font-display">
-                {formatMznCurrency(resolvedAirtimeBalance, language)}
+                {resolvedAirtimeBalance !== null
+                  ? formatMznCurrency(resolvedAirtimeBalance, language)
+                  : isAirtimeBalanceFetching
+                    ? t('home.balanceLoading', 'Loading balance...')
+                    : t('home.balanceUnavailable', 'Balance unavailable')}
               </Text>
               <Text style={{ fontSize: ss(10) }} className="font-caption font-bold text-on-surface-variant mt-1 uppercase">
                 {t('home.airtime', 'Airtime')}
@@ -391,7 +398,7 @@ const HomeScreen = () => {
             <View className="w-[1px] h-[30px] bg-outline-variant" />
             <View className="flex-1 items-center">
               <Text style={{ fontSize: ss(20) }} className="font-black text-on-surface font-display">
-                {profile?.balances?.data || '0GB'}
+                {resolvedDataBalance ?? t('home.balanceUnavailable', 'Balance unavailable')}
               </Text>
               <Text style={{ fontSize: ss(10) }} className="font-caption font-bold text-on-surface-variant mt-1 uppercase">
                 {t('home.data', 'Data')}
@@ -448,7 +455,7 @@ const HomeScreen = () => {
                 {t('home.campaignsSubtitle', 'Browse running campaigns and offers from Tmcel.')}
               </Text>
             </View>
-            <TouchableOpacity onPress={refetchCampaigns} className="self-start bg-surface-container-high rounded-full px-md py-sm active:opacity-80">
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('home.refreshCampaigns', 'Refresh campaigns')} style={{ minHeight: 48, justifyContent: 'center' }} onPress={refetchCampaigns} className="self-start bg-surface-container-high rounded-full px-md active:opacity-80">
               <Text style={{ fontSize: ss(12) }} className="font-label text-primary font-bold">{t('common.refresh', 'Refresh')}</Text>
             </TouchableOpacity>
           </View>
@@ -461,6 +468,10 @@ const HomeScreen = () => {
             ].map((filter: { key: string; label: string }) => (
               <TouchableOpacity
                 key={`campaign-filter-${filter.key}`}
+                accessibilityRole="button"
+                accessibilityLabel={filter.label}
+                accessibilityState={{ selected: campaignFilter === filter.key }}
+                style={{ minHeight: 48, justifyContent: 'center' }}
                 className={`px-4 py-2 rounded-full bg-surface-container-high mr-2 opacity-60 ${
                   campaignFilter === filter.key ? 'bg-primary-container opacity-100' : ''
                 }`}
@@ -480,8 +491,9 @@ const HomeScreen = () => {
               </Text>
               <TouchableOpacity
                 accessibilityRole="button"
-                accessibilityLabel={t('common.retry', 'Retry')}
+                accessibilityLabel={t('home.refreshCampaigns', 'Retry campaign feed')}
                 onPress={() => void refetchCampaigns()}
+                style={{ minHeight: 48, justifyContent: 'center' }}
                 className="mt-sm rounded-full bg-surface-container-high px-md py-sm"
               >
                 <Text style={{ fontSize: ss(12) }} className="font-label text-primary font-bold">
@@ -527,7 +539,11 @@ const HomeScreen = () => {
                         </Text>
                       </View>
                       <TouchableOpacity
-                        className="w-8 h-8 rounded-full items-center justify-center bg-surface-container-high active:scale-95"
+                        accessibilityRole="button"
+                accessibilityLabel={isSaved ? t('home.removeSavedCampaign', 'Remove saved campaign') : t('home.saveCampaign', 'Save campaign')}
+                        accessibilityState={{ selected: isSaved }}
+                        style={{ width: 48, height: 48 }}
+                        className="rounded-full items-center justify-center bg-surface-container-high active:scale-95"
                         onPress={(event) => {
                           event?.stopPropagation?.();
                           toggleCampaignFavorite(campaign);
@@ -590,8 +606,12 @@ const HomeScreen = () => {
            </Text>
            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-md">
               {[allCategoryLabel, ...safeCategories].map((cat: string) => (
-                <TouchableOpacity 
+                <TouchableOpacity
                   key={cat} 
+                  accessibilityRole="button"
+                  accessibilityLabel={cat}
+                  accessibilityState={{ selected: activeCategory === cat }}
+                  style={{ minHeight: 48, justifyContent: 'center' }}
                   className={`px-4 py-2 rounded-full bg-surface-container-high mr-2 opacity-60 ${
                     activeCategory === cat ? 'bg-primary-container opacity-100' : ''
                   }`}
@@ -611,6 +631,9 @@ const HomeScreen = () => {
                   className="flex-row items-center bg-surface-container-lowest p-3 rounded-xl shadow-sm border border-outline-variant"
                 >
                   <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t('campaign.viewDetails', 'View Details')}: ${offer.title}`}
+                    style={{ minHeight: 48 }}
                     className="flex-row items-center flex-1"
                     onPress={() => {
                       track(

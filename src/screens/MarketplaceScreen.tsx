@@ -14,6 +14,7 @@ import CampaignCard from '../components/CampaignCard';
 import CampaignDetailModal from '../components/CampaignDetailModal';
 import {
   CampaignItem,
+  getMarketplaceFeedStates,
   normalizeCampaignFeed,
   normalizeCustomerMarketplaceOffers,
   normalizeOfferAsCampaignItem,
@@ -28,8 +29,8 @@ import { useCampaignUssdAction } from '../hooks/useCampaignUssdAction';
  */
 const MarketplaceScreen = () => {
   const { language, t } = useI18n();
-  const { data: marketplaceData, isLoading, error, refetch } = useGetCvmMarketplaceQuery();
-  const { data: campaignFeed, refetch: refetchCampaigns } = useGetCampaignsDataQuery();
+  const { data: marketplaceData, isLoading: offersAreLoading, isFetching: offersAreFetching, error: offersHaveError, refetch } = useGetCvmMarketplaceQuery();
+  const { data: campaignFeed, isLoading: campaignsAreLoading, isFetching: campaignsAreFetching, error: campaignsHaveError, refetch: refetchCampaigns } = useGetCampaignsDataQuery();
   const allCategory = t('common.all', 'All');
   const [activeCategory, setActiveCategory] = useState(allCategory);
   const [selectedCampaign, setSelectedCampaign] = useState<any | null>(null);
@@ -42,11 +43,18 @@ const MarketplaceScreen = () => {
 
   const marketplacePayload = unwrapMarketplacePayload(marketplaceData);
   const campaignPayload = unwrapMarketplacePayload(campaignFeed);
-  const { campaigns = [] } = marketplacePayload;
-  const safeOffers = normalizeCustomerMarketplaceOffers(marketplacePayload);
+  const safeOffers = offersHaveError ? [] : normalizeCustomerMarketplaceOffers(marketplacePayload);
   const safeCampaigns: CampaignItem[] = normalizeCampaignFeed({
-    campaigns: campaignPayload?.campaigns ?? campaigns,
+    campaigns: campaignsHaveError ? [] : campaignPayload?.campaigns,
   }).campaigns;
+  const feedStates = getMarketplaceFeedStates({
+    campaignIsFetching: campaignsAreFetching || campaignsAreLoading,
+    campaignIsError: Boolean(campaignsHaveError),
+    campaignCount: safeCampaigns.length,
+    offersAreFetching: offersAreFetching || offersAreLoading,
+    offersHaveError: Boolean(offersHaveError),
+    offerCount: safeOffers.length,
+  });
   const visibleCategories = Array.from(new Set([
     ...safeOffers.map((offer) => offer.category),
     ...safeCampaigns.map((campaign) => campaign.category),
@@ -60,25 +68,6 @@ const MarketplaceScreen = () => {
   useEffect(() => {
     track('screen_view', { name: 'marketplace' }, { screen: 'marketplace' });
   }, []);
-
-  if (isLoading) {
-    return (
-      <View className="flex-1 justify-center items-center bg-surface">
-        <ActivityIndicator size="large" color="#111316" />
-      </View>
-    );
-  }
-
-  if (error) {
-    return (
-      <View className="flex-1 justify-center items-center bg-surface">
-        <Text className="font-body text-[16px] text-on-surface">{t('marketplace.loadError', 'Error loading marketplace. Please try again.')}</Text>
-        <TouchableOpacity onPress={refreshFeeds} className="mt-4 rounded-full bg-primary px-6 py-3">
-          <Text className="font-label font-bold text-white">{t('common.retry', 'Retry')}</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
 
   const handleViewOffer = (product: any) => {
     track(
@@ -124,9 +113,12 @@ const MarketplaceScreen = () => {
               return (
                 <TouchableOpacity
                   key={category}
+                  accessibilityRole="button"
+                  accessibilityLabel={category}
+                  accessibilityState={{ selected: isSelected }}
                   onPress={() => setActiveCategory(category)}
                   style={{
-                    height: rs(34),
+                    minHeight: 48,
                     paddingHorizontal: spacing.md,
                     backgroundColor: isSelected ? '#111316' : '#f3f4f6',
                     borderRadius: rs(17),
@@ -147,12 +139,32 @@ const MarketplaceScreen = () => {
         )}
 
         {/* Campaigns Feed Section (from CVM) */}
-        {filteredCampaigns.length > 0 && (
+        {(feedStates.campaigns !== 'empty' || filteredCampaigns.length > 0) && (
           <View className="mb-lg">
             <Text style={{ fontSize: ss(18) }} className="font-title font-bold text-on-surface mb-md">
               {t('marketplace.campaigns', 'Campaigns & Deals')}
             </Text>
-            {filteredCampaigns.map((campaign) => (
+            {feedStates.campaigns === 'error' ? (
+              <View className="items-center rounded-xl border border-outline-variant bg-surface-container-lowest p-md">
+                <Text className="font-body text-[14px] text-on-surface text-center">
+                  {t('marketplace.campaignsLoadError', 'Campaigns could not be loaded. Check your connection and try again.')}
+                </Text>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={t('marketplace.retryCampaigns', 'Retry campaigns')}
+                  style={{ minHeight: 48, justifyContent: 'center' }}
+                  onPress={() => void refetchCampaigns()}
+                  className="mt-sm rounded-full bg-primary px-lg"
+                >
+                  <Text className="font-label font-bold text-white">{t('common.retry', 'Retry')}</Text>
+                </TouchableOpacity>
+              </View>
+            ) : feedStates.campaigns === 'loading' ? (
+              <View className="items-center rounded-xl bg-surface-container-lowest p-lg">
+                <ActivityIndicator size="small" color="#111316" />
+                <Text className="mt-sm font-body text-on-surface-variant">{t('marketplace.campaignsLoading', 'Loading campaigns...')}</Text>
+              </View>
+            ) : filteredCampaigns.length > 0 ? filteredCampaigns.map((campaign) => (
               <CampaignCard
                 key={campaign.id}
                 campaign={campaign}
@@ -165,17 +177,37 @@ const MarketplaceScreen = () => {
                   setSelectedCampaign(campaign);
                 }}
               />
-            ))}
+            )) : null}
           </View>
         )}
 
         {/* Featured/Shop Offers Section */}
-        {filteredOffers.length > 0 && (
+        {(feedStates.offers !== 'empty' || filteredOffers.length > 0) && (
           <View>
             <Text style={{ fontSize: ss(18) }} className="font-title font-bold text-on-surface mb-md">
               {t('marketplace.featuredOffers', 'Featured Offers')}
             </Text>
-            <View className="flex-row flex-wrap" style={{ gap: spacing.md }}>
+            {feedStates.offers === 'error' ? (
+              <View className="items-center rounded-xl border border-outline-variant bg-surface-container-lowest p-md">
+                <Text className="font-body text-[14px] text-on-surface text-center">
+                  {t('marketplace.offersLoadError', 'Offers could not be loaded. Please try again.')}
+                </Text>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={t('marketplace.retryOffers', 'Retry offers')}
+                  style={{ minHeight: 48, justifyContent: 'center' }}
+                  onPress={() => void refetch()}
+                  className="mt-sm rounded-full bg-primary px-lg"
+                >
+                  <Text className="font-label font-bold text-white">{t('common.retry', 'Retry')}</Text>
+                </TouchableOpacity>
+              </View>
+            ) : feedStates.offers === 'loading' ? (
+              <View className="items-center rounded-xl bg-surface-container-lowest p-lg">
+                <ActivityIndicator size="small" color="#111316" />
+                <Text className="mt-sm font-body text-on-surface-variant">{t('marketplace.offersLoading', 'Loading offers...')}</Text>
+              </View>
+            ) : <View className="flex-row flex-wrap" style={{ gap: spacing.md }}>
               {filteredOffers.map((product: any, index: number) => (
                 <MotiView
                   key={product.id}
@@ -211,8 +243,10 @@ const MarketplaceScreen = () => {
                     </Text>
                     
                     <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel={`${product.customer_action_enabled ? product.cta_label : t('campaign.viewDetails', 'View Details')}: ${product.title}`}
+                      style={{ minHeight: 48 }}
                       onPress={() => handleViewOffer(product)}
-                      style={{ height: rs(36) }}
                       className="bg-primary rounded-lg justify-center items-center active:bg-primary-container"
                     >
                       <Text style={{ fontSize: ss(12) }} className="font-black text-white">
@@ -222,11 +256,11 @@ const MarketplaceScreen = () => {
                   </View>
                 </MotiView>
               ))}
-            </View>
+            </View>}
           </View>
         )}
 
-        {filteredCampaigns.length === 0 && filteredOffers.length === 0 && (
+        {feedStates.campaigns === 'empty' && feedStates.offers === 'empty' && (
           <View className="items-center rounded-2xl border border-outline-variant bg-surface-container-lowest px-lg py-xl">
             <Text style={{ fontSize: ss(16) }} className="font-title font-bold text-on-surface text-center">
               {t('marketplace.emptyTitle', 'No active offers right now')}
@@ -234,7 +268,7 @@ const MarketplaceScreen = () => {
             <Text style={{ fontSize: ss(13) }} className="font-body text-on-surface-variant mt-sm text-center">
               {t('marketplace.emptyBody', 'New customer offers and running campaigns from Tmcel will appear here.')}
             </Text>
-            <TouchableOpacity onPress={refreshFeeds} className="mt-md rounded-full bg-primary px-lg py-sm">
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('common.refresh', 'Refresh feeds')} style={{ minHeight: 48, justifyContent: 'center' }} onPress={refreshFeeds} className="mt-md rounded-full bg-primary px-lg">
               <Text style={{ fontSize: ss(12) }} className="font-label font-bold text-white">
                 {t('common.refresh', 'Refresh')}
               </Text>

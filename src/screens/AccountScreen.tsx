@@ -29,6 +29,7 @@ import { useI18n } from '../services/i18n';
 import { useResponsiveScale } from '../hooks/useResponsiveScale';
 import { useWindowSizeClass } from '../hooks/useWindowSizeClass';
 import { getResponsiveLayout, getResponsiveSpacing } from '../theme/responsive';
+import { summarizeUsage } from '../services/usageSummary';
 
 type ActiveModal = 'billing' | 'security' | 'notifications' | 'diagnostics' | 'language' | null;
 
@@ -50,6 +51,7 @@ const AccountScreen = () => {
   const profile = homeResponse?.data?.profile || {};
   const loyalty = homeResponse?.data?.loyalty || {};
   const usage = usageResponse?.data || { usage_history: [], linked_lines: [] };
+  const usageSummary = summarizeUsage(usage);
 
   React.useEffect(() => {
     track('screen_view', { name: 'account' }, { screen: 'account' });
@@ -86,9 +88,6 @@ const AccountScreen = () => {
     }
     return 'U';
   };
-
-  const totalData = usage.usage_history?.reduce((acc: number, curr: any) => acc + curr.data_mb, 0) || 0;
-  const avgData = totalData > 0 ? (totalData / 1024 / 30).toFixed(1) : '0';
 
   return (
     <SafeAreaView className="flex-1 bg-surface">
@@ -133,35 +132,39 @@ const AccountScreen = () => {
         >
           <View className="flex-row items-center gap-2 mb-4">
             <Activity size={rs(14)} color="rgba(255,255,255,0.6)" />
-            <Text style={{ fontSize: ss(10) }} className="color-white/45 font-caption font-black tracking-wider">30-DAY INSIGHTS</Text>
+            <Text style={{ fontSize: ss(10) }} className="color-white/45 font-caption font-black tracking-wider">{t('account.thirtyDayInsights', '30-DAY INSIGHTS')}</Text>
           </View>
 
           <View className="flex-row items-center mb-4">
             <View className="flex-1">
-              <Text style={{ fontSize: ss(24) }} className="color-white font-black">{usage.linked_lines?.length || 1}</Text>
-              <Text style={{ fontSize: ss(10) }} className="color-white/45 font-caption font-black mt-1">LINKED LINES</Text>
+              <Text style={{ fontSize: ss(24) }} className="color-white font-black">{usageSummary.linkedLineCount}</Text>
+              <Text style={{ fontSize: ss(10) }} className="color-white/45 font-caption font-black mt-1">{t('account.linkedLines', 'LINKED LINES')}</Text>
             </View>
             <View className="w-[1px] h-10 bg-white/10 mx-5" />
             <View className="flex-1">
-              <Text style={{ fontSize: ss(24) }} className="color-white font-black">{avgData}GB</Text>
-              <Text style={{ fontSize: ss(10) }} className="color-white/45 font-caption font-black mt-1">AVG DATA/DAY</Text>
+              <Text style={{ fontSize: ss(24) }} className="color-white font-black">{usageSummary.averageDataGb === null ? t('account.usageUnavailable', 'Unavailable') : `${usageSummary.averageDataGb} GB`}</Text>
+              <Text style={{ fontSize: ss(10) }} className="color-white/45 font-caption font-black mt-1">{t('account.averageDataPerDay', 'AVG DATA/DAY')}</Text>
             </View>
           </View>
 
           <View className="mt-2 pt-4 border-t border-white/5">
-            <View className="flex-row items-end gap-1.5 h-10 mb-3">
-              {usage.usage_history?.slice(-15).map((day: any, i: number) => {
-                const heightVal = (day.data_mb / 1100) * 32;
-                return (
-                  <View
-                    key={i}
-                    style={{ height: Math.max(4, heightVal) }}
-                    className={`flex-1 rounded-sm ${i === 14 ? 'bg-[#ffcc00]' : 'bg-white/20'}`}
-                  />
-                );
-              })}
-            </View>
-            <Text style={{ fontSize: ss(9) }} className="color-white/30 font-caption font-black text-center uppercase">USAGE TREND (LAST 15 DAYS)</Text>
+            {usageSummary.dailyUsage.length > 0 ? (
+              <View className="flex-row items-end gap-1.5 h-10 mb-3">
+                {usageSummary.dailyUsage.slice(-15).map((day, i, days) => {
+                  const heightVal = (Number(day.data_mb) / 1100) * 32;
+                  return (
+                    <View
+                      key={i}
+                      style={{ height: Math.max(4, heightVal) }}
+                      className={`flex-1 rounded-sm ${i === days.length - 1 ? 'bg-[#ffcc00]' : 'bg-white/20'}`}
+                    />
+                  );
+                })}
+              </View>
+            ) : (
+              <Text style={{ fontSize: ss(12) }} className="color-white/60 font-body text-center mb-3">{t('account.usageUnavailable', 'Usage history unavailable')}</Text>
+            )}
+            <Text style={{ fontSize: ss(9) }} className="color-white/30 font-caption font-black text-center uppercase">{t('account.usageTrend', 'USAGE TREND (LAST 15 DAYS)')}</Text>
           </View>
         </MotiView>
 
@@ -182,9 +185,6 @@ const AccountScreen = () => {
                 </View>
               </TouchableOpacity>
             ))}
-            <TouchableOpacity className="p-md items-center min-h-[48px] justify-center active:bg-surface-container-low">
-              <Text style={{ fontSize: ss(12) }} className="font-label text-primary font-bold">{t('account.linkNewNumber', '+ LINK NEW NUMBER')}</Text>
-            </TouchableOpacity>
           </View>
         </View>
 

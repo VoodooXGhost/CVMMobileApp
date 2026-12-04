@@ -2,6 +2,31 @@
 
 ## Play Internal Test and Offer Feed Readiness (3 December 2026)
 
+### Customer UI and data-integrity review (4 December 2026)
+
+- Home and Marketplace consume the canonical CVM offer feed; the legacy
+  seeded `ShopScreen` has been removed. There are no bundled sample product
+  cards in the customer campaign/offer path.
+- Marketplace now reports campaign and offer loading/errors independently
+  and allows a separate retry. It omits incomplete customer copy and only
+  displays explicit CVM customer terms and approved actions.
+- Home and Services use the dedicated airtime/data balance response only.
+  Profile snapshots and missing-value defaults are not treated as current
+  carrier balances; unavailable values remain unavailable.
+- Biometric wallet step-up now fails closed because this build does not include
+  a real platform biometric provider. Google/MSISDN linking no longer accepts a
+  fabricated OTP. These flows remain unavailable until backed by verified
+  provider integrations; no synthetic assertion or OTP is accepted by the UI.
+- Legacy Rewards and receive-money modules remain outside the registered
+  customer navigation. The old receive-money QR mock is not reachable from the
+  app's current routes.
+- This client change does not make offers appear by itself. At this check,
+  the strict CVM publication-feed patch is local and not deployed, and no live
+  item has verified mobile-publication approval. The production Store remains
+  correctly empty until CVM publishes approved records.
+- Verification on this revision: `npm run ci:check`,
+  `npx tsc --noEmit --pretty false`, and `git diff --check`.
+
 - The Play-installed application was exercised in BlueStacks using the approved
   UAT account ending `6033`. Sign-in succeeded; Home and Services displayed
   matching airtime (`160.00 MT`) and data (`4.2 GB`). The Marketplace route
@@ -27,6 +52,11 @@
   VPN route. This does not establish off-VPN app readiness. Do not bypass TLS,
   embed an IP address, use HTTP, or weaken the WAF policy to work around this
   response.
+- Fresh probe on 4 December 2026: ordinary DNS resolved the hostname to the
+  internal address `10.100.61.36` and the TLS-verified health request returned
+  HTTP `200`. A separate TLS-verified probe pinned to the public WAF
+  `41.220.162.43` returned HTTP `403`. The first result is VPN/internal path
+  evidence only; the public gateway remains blocked.
 - The current CVM production data has no approved customer-visible commercial
   mobile offer or item-specific USSD authorization. The Store therefore stays
   empty by design until CVM records explicit visibility, active lifecycle,
@@ -78,7 +108,7 @@
 
 ## Release and Verification Requirements
 
-- CVM must deploy Alembic revision `2026_11_mobile_campaign_action_attempts`
+- CVM must deploy Alembic revision `mobile_action_attempts_20261204`
   and both mobile-facing routes before this client flow is enabled in UAT.
 - Tmcel/CVM must configure an approved target on a specific active, visible,
   eligible campaign or offer. No campaign record is changed by the mobile
@@ -95,8 +125,8 @@
   eligibility explanations with generic localized wording, filters known
   internal copy from legacy/cached feeds, and omits empty descriptions.
 - A campaign lifecycle status remains a feed-control field only; it is not a
-  customer-facing category or label. Campaigns without customer-safe copy use
-  a generic Tmcel title and remain subject to the feed's visibility/eligibility
-  filtering. Cached campaign data is normalized through the same rules before
-  being rendered, and Home/Marketplace offer cards use a whitelisted display
-  model rather than rendering raw feed objects.
+  customer-facing category or label. Campaigns without an explicit customer
+  title and required customer terms are omitted rather than assigned invented
+  copy. Cached campaign data is normalized through the same rules before being
+  rendered, and Home/Marketplace offer cards use a whitelisted display model
+  rather than rendering raw feed objects.

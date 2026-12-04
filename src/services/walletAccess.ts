@@ -45,7 +45,13 @@ export const storeWalletToken = async (token: string, expiresInSeconds = 300) =>
   await platformStorage.setItemAsync(WALLET_TOKEN_EXPIRES_AT_KEY, String(Date.now() + expiresInSeconds * 1000));
 };
 
-export const ensureWalletAccess = async (biometricAssertion = 'mock-biometric-accepted') => {
+export const ensureWalletAccess = async (biometricAssertion?: string) => {
+  if (!biometricAssertion?.trim()) {
+    const error: any = new Error('Wallet step-up verification is unavailable.');
+    error.code = 'wallet_step_up_required';
+    throw error;
+  }
+
   const existing = await getValidWalletToken();
   if (existing) return existing;
 
