@@ -5,6 +5,7 @@ import {
   ScrollView,
   SafeAreaView,
   TouchableOpacity,
+  TextInput,
   ActivityIndicator,
   Image,
   Modal,
@@ -39,8 +40,8 @@ import {
   getCampaignFeedState,
   loadCampaignFavorites,
   normalizeCampaignFeed,
-  normalizeCustomerMarketplaceOffers,
-  unwrapMarketplacePayload,
+  resolveCustomerMarketplaceOffers,
+  filterCustomerItemsByCategory,
   shouldShowMarketplacePicks,
   saveCampaignFavorites,
   normalizeOfferAsCampaignItem,
@@ -70,7 +71,8 @@ const HomeScreen = () => {
     refetch: refetchMarketplace,
   } = useGetCvmMarketplaceQuery();
   const { data: campaignResponse, isFetching: isCampaignsFetching, error: campaignError, refetch: refetchCampaigns } = useGetCampaignsDataQuery();
-  const [activeCategory, setActiveCategory] = useState('All');
+  const [activeCategory, setActiveCategory] = useState('all');
+  const [offerSearchQuery, setOfferSearchQuery] = useState('');
   const [searchVisible, setSearchVisible] = useState(false);
   const [notificationsVisible, setNotificationsVisible] = useState(false);
   const [campaignActionVisible, setCampaignActionVisible] = useState(false);
@@ -106,16 +108,30 @@ const HomeScreen = () => {
 
   const homeData = response?.data || {};
   const { profile } = homeData;
-  const campaigns = normalizeCampaignFeed(campaignResponse?.data).campaigns;
+  const campaigns = campaignError ? [] : normalizeCampaignFeed(campaignResponse?.data).campaigns;
   const resolvedAirtimeBalance = getAuthoritativeAirtimeBalance(airtimeBalanceResponse);
   const resolvedDataBalance = getAuthoritativeDataBalance(airtimeBalanceResponse);
-  const marketplacePayload = unwrapMarketplacePayload(marketplaceResponse);
-  const safeOffers = normalizeCustomerMarketplaceOffers(marketplacePayload);
+  const safeOffers = resolveCustomerMarketplaceOffers(marketplaceResponse, Boolean(marketplaceError));
   const safeCategories = Array.from(new Set(safeOffers.map((offer) => offer.category).filter(Boolean)));
   const allCategoryLabel = t('common.all', 'All');
-  const filteredOffers = safeOffers.filter(
-    (offer: any) => activeCategory === allCategoryLabel || offer.category === activeCategory,
+  const offerCategoryOptions = [
+    { key: 'all', label: allCategoryLabel },
+    ...safeCategories.map((category: string) => ({ key: category.toLowerCase(), label: category })),
+  ];
+  const filteredOffers = filterCustomerItemsByCategory(safeOffers, activeCategory);
+  const normalizedOfferSearch = offerSearchQuery.trim().toLowerCase();
+  const searchableOffers = filteredOffers.filter((offer: any) =>
+    [offer.title, offer.description, offer.benefit]
+      .some((value) => String(value ?? '').toLowerCase().includes(normalizedOfferSearch)),
   );
+
+  const openOfferDetails = (offer: any, placement: string) => {
+    track('offer_click', { item_id: offer.id, placement }, { screen: 'home', placement });
+    track('campaign_details_open', { offer_id: offer.id, category: offer.category }, { screen: 'home', placement });
+    setSelectedCampaign(normalizeOfferAsCampaignItem(offer));
+    setSearchVisible(false);
+    setCampaignActionVisible(true);
+  };
   
   const loadNotificationPreferences = async () => {
     const marketing = await platformStorage.getItemAsync('notif_marketing_enabled');
@@ -605,19 +621,19 @@ const HomeScreen = () => {
              {t('home.marketplacePicks', 'Marketplace Picks')}
            </Text>
            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-md">
-              {[allCategoryLabel, ...safeCategories].map((cat: string) => (
+              {offerCategoryOptions.map((cat: { key: string; label: string }) => (
                 <TouchableOpacity
-                  key={cat} 
+                  key={cat.key}
                   accessibilityRole="button"
-                  accessibilityLabel={cat}
-                  accessibilityState={{ selected: activeCategory === cat }}
+                  accessibilityLabel={cat.label}
+                  accessibilityState={{ selected: activeCategory === cat.key }}
                   style={{ minHeight: 48, justifyContent: 'center' }}
                   className={`px-4 py-2 rounded-full bg-surface-container-high mr-2 opacity-60 ${
-                    activeCategory === cat ? 'bg-primary-container opacity-100' : ''
+                    activeCategory === cat.key ? 'bg-primary-container opacity-100' : ''
                   }`}
-                  onPress={() => setActiveCategory(cat)}
+                  onPress={() => setActiveCategory(cat.key)}
                 >
-                  <Text style={{ fontSize: ss(12) }} className={`font-label ${activeCategory === cat ? 'text-primary font-bold' : ''}`}>{cat}</Text>
+                  <Text style={{ fontSize: ss(12) }} className={`font-label ${activeCategory === cat.key ? 'text-primary font-bold' : ''}`}>{cat.label}</Text>
                 </TouchableOpacity>
               ))}
            </ScrollView>
@@ -635,15 +651,7 @@ const HomeScreen = () => {
                     accessibilityLabel={`${t('campaign.viewDetails', 'View Details')}: ${offer.title}`}
                     style={{ minHeight: 48 }}
                     className="flex-row items-center flex-1"
-                    onPress={() => {
-                      track(
-                        'offer_click',
-                        { item_id: offer.id, placement: 'home_marketplace_picks' },
-                        { screen: 'home', placement: 'home_marketplace_picks' },
-                      );
-                      setSelectedCampaign(normalizeOfferAsCampaignItem(offer));
-                      setCampaignActionVisible(true);
-                    }}
+                    onPress={() => openOfferDetails(offer, 'home_marketplace_picks')}
                   >
                      <View style={{ width: rs(44), height: rs(44) }} className="rounded-xl bg-surface-container-high justify-center items-center" />
                      <View className="flex-1 ml-3">
@@ -689,35 +697,51 @@ const HomeScreen = () => {
                 {t('home.searchOffers', 'Search Offers')}
               </Text>
               <TouchableOpacity onPress={() => setSearchVisible(false)}>
-                <Text style={{ fontSize: ss(12) }} className="font-label text-primary font-bold">Close</Text>
+                <Text style={{ fontSize: ss(12) }} className="font-label text-primary font-bold">{t('common.close', 'Close')}</Text>
               </TouchableOpacity>
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-md">
-              {[allCategoryLabel, ...safeCategories].map((cat: string) => (
+              {offerCategoryOptions.map((cat: { key: string; label: string }) => (
                 <TouchableOpacity
-                  key={`search-${cat}`}
+                  key={`search-${cat.key}`}
                   className={`px-4 py-2 rounded-full bg-surface-container-high mr-2 opacity-60 ${
-                    activeCategory === cat ? 'bg-primary-container opacity-100' : ''
+                    activeCategory === cat.key ? 'bg-primary-container opacity-100' : ''
                   }`}
-                  onPress={() => setActiveCategory(cat)}
+                  onPress={() => setActiveCategory(cat.key)}
                 >
-                  <Text style={{ fontSize: ss(12) }} className={`font-label ${activeCategory === cat ? 'text-primary font-bold' : ''}`}>{cat}</Text>
+                  <Text style={{ fontSize: ss(12) }} className={`font-label ${activeCategory === cat.key ? 'text-primary font-bold' : ''}`}>{cat.label}</Text>
                 </TouchableOpacity>
               ))}
             </ScrollView>
-            {filteredOffers.length === 0 ? (
+            <TextInput
+              accessibilityLabel={t('home.searchOffers', 'Search Offers')}
+              value={offerSearchQuery}
+              onChangeText={setOfferSearchQuery}
+              placeholder={t('home.searchOffersPlaceholder', 'Search by offer, benefit or bundle')}
+              placeholderTextColor="#777b80"
+              returnKeyType="search"
+              style={{ minHeight: 48, borderRadius: 14, paddingHorizontal: 14, marginBottom: 12, backgroundColor: '#f3f4f6', color: '#111316' }}
+            />
+            {searchableOffers.length === 0 ? (
               <Text style={{ fontSize: ss(14) }} className="font-body text-on-surface-variant p-4 text-center">
                 {t('home.noOffersCategory', 'No offers match this category yet.')}
               </Text>
             ) : (
               <ScrollView className="space-y-sm">
-                {filteredOffers.slice(0, 6).map((offer: any) => (
-                  <View key={`filtered-${offer.id}`} className="bg-surface-container-lowest rounded-md p-md mb-sm shadow-sm">
+                {searchableOffers.slice(0, 6).map((offer: any) => (
+                  <TouchableOpacity
+                    key={`filtered-${offer.id}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t('campaign.viewDetails', 'View Details')}: ${offer.title}`}
+                    onPress={() => openOfferDetails(offer, 'home_offer_search')}
+                    className="bg-surface-container-lowest rounded-md p-md mb-sm shadow-sm"
+                  >
                     <Text style={{ fontSize: ss(14) }} className="font-title font-bold text-on-surface">{offer.title}</Text>
                     <Text style={{ fontSize: ss(12) }} className="font-label text-primary mt-1 font-semibold">
                       {formatOfferPrice(offer.price, offer.currency, language)}
                     </Text>
-                  </View>
+                    {!!offer.benefit && <Text style={{ fontSize: ss(12) }} className="font-body text-on-surface-variant mt-1">{offer.benefit}</Text>}
+                  </TouchableOpacity>
                 ))}
               </ScrollView>
             )}

@@ -198,6 +198,9 @@ const hasCustomerVisibility = (item: any) => {
   );
 };
 
+const hasHiddenLifecycleMarker = (item: any) =>
+  [item?.type, item?.category].some((value) => HIDDEN_STATUSES.has(safeText(value, '').toLowerCase()));
+
 const isDeactivatedMoneyOrLoyaltyOffer = (item: any) => {
   const catalogText = [
     item?.title,
@@ -220,6 +223,7 @@ export const isCustomerVisibleOffer = (item: any) => {
     item?.is_active !== false &&
     item?.active !== false &&
     (ACTIVE_STATUSES.has(status) || (!status && activeFlag)) &&
+    !hasHiddenLifecycleMarker(item) &&
     normalizeEligibility(item) !== false &&
     !isDeactivatedMoneyOrLoyaltyOffer(item) &&
     isNotExpiredOrScheduled(item)
@@ -473,6 +477,16 @@ export const normalizeCustomerMarketplaceOffers = (raw: any) => {
   const offers = Array.isArray(source.offers) ? source.offers : Array.isArray(source) ? source : [];
   return normalizeCustomerOffers(offers).map((offer, index) => normalizeCustomerOfferForDisplay(offer, index));
 };
+
+/** Do not let RTK Query's retained cache surface offers after a feed error. */
+export const resolveCustomerMarketplaceOffers = (raw: any, hasError = false) =>
+  hasError ? [] : normalizeCustomerMarketplaceOffers(raw);
+
+/** Category identity is independent of its localized label. */
+export const filterCustomerItemsByCategory = <T extends { category?: string }>(items: T[], categoryKey: string): T[] =>
+  categoryKey === 'all'
+    ? items
+    : items.filter((item) => item.category?.toLowerCase() === categoryKey.toLowerCase());
 
 export const normalizeCampaignFeed = (raw: any) => {
   const source = raw?.data ?? raw ?? {};

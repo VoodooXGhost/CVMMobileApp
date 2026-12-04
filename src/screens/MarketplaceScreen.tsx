@@ -16,7 +16,8 @@ import {
   CampaignItem,
   getMarketplaceFeedStates,
   normalizeCampaignFeed,
-  normalizeCustomerMarketplaceOffers,
+  resolveCustomerMarketplaceOffers,
+  filterCustomerItemsByCategory,
   normalizeOfferAsCampaignItem,
   unwrapMarketplacePayload,
 } from '../services/campaigns';
@@ -31,8 +32,8 @@ const MarketplaceScreen = () => {
   const { language, t } = useI18n();
   const { data: marketplaceData, isLoading: offersAreLoading, isFetching: offersAreFetching, error: offersHaveError, refetch } = useGetCvmMarketplaceQuery();
   const { data: campaignFeed, isLoading: campaignsAreLoading, isFetching: campaignsAreFetching, error: campaignsHaveError, refetch: refetchCampaigns } = useGetCampaignsDataQuery();
-  const allCategory = t('common.all', 'All');
-  const [activeCategory, setActiveCategory] = useState(allCategory);
+  const allCategoryLabel = t('common.all', 'All');
+  const [activeCategory, setActiveCategory] = useState('all');
   const [selectedCampaign, setSelectedCampaign] = useState<any | null>(null);
   const handleCampaignCustomerAction = useCampaignUssdAction('marketplace');
 
@@ -41,9 +42,8 @@ const MarketplaceScreen = () => {
   const layout = getResponsiveLayout(sizeClass);
   const spacing = getResponsiveSpacing(sizeClass);
 
-  const marketplacePayload = unwrapMarketplacePayload(marketplaceData);
   const campaignPayload = unwrapMarketplacePayload(campaignFeed);
-  const safeOffers = offersHaveError ? [] : normalizeCustomerMarketplaceOffers(marketplacePayload);
+  const safeOffers = resolveCustomerMarketplaceOffers(marketplaceData, Boolean(offersHaveError));
   const safeCampaigns: CampaignItem[] = normalizeCampaignFeed({
     campaigns: campaignsHaveError ? [] : campaignPayload?.campaigns,
   }).campaigns;
@@ -59,6 +59,10 @@ const MarketplaceScreen = () => {
     ...safeOffers.map((offer) => offer.category),
     ...safeCampaigns.map((campaign) => campaign.category),
   ].filter(Boolean)));
+  const categoryOptions = [
+    { key: 'all', label: allCategoryLabel },
+    ...visibleCategories.map((category: string) => ({ key: category.toLowerCase(), label: category })),
+  ];
 
   const refreshFeeds = () => {
     void refetch();
@@ -86,13 +90,8 @@ const MarketplaceScreen = () => {
   const cardWidth = (width - spacing.md * 2 - spacing.md) / 2;
 
   // Filter content based on active category
-  const filteredOffers = activeCategory === allCategory
-    ? safeOffers
-    : safeOffers.filter((o) => o.category?.toLowerCase() === activeCategory.toLowerCase());
-
-  const filteredCampaigns = activeCategory === allCategory
-    ? safeCampaigns
-    : safeCampaigns.filter((c) => c.category?.toLowerCase() === activeCategory.toLowerCase());
+  const filteredOffers = filterCustomerItemsByCategory(safeOffers, activeCategory);
+  const filteredCampaigns = filterCustomerItemsByCategory(safeCampaigns, activeCategory);
 
   return (
     <SafeAreaView className="flex-1 bg-surface">
@@ -108,15 +107,15 @@ const MarketplaceScreen = () => {
         {/* Categories come only from the live, customer-safe CVM feed. */}
         {visibleCategories.length > 0 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-lg" contentContainerStyle={{ gap: spacing.sm }}>
-            {[allCategory, ...visibleCategories].map((category: string) => {
-              const isSelected = activeCategory === category;
+            {categoryOptions.map((category: { key: string; label: string }) => {
+              const isSelected = activeCategory === category.key;
               return (
                 <TouchableOpacity
-                  key={category}
+                  key={category.key}
                   accessibilityRole="button"
-                  accessibilityLabel={category}
+                  accessibilityLabel={category.label}
                   accessibilityState={{ selected: isSelected }}
-                  onPress={() => setActiveCategory(category)}
+                  onPress={() => setActiveCategory(category.key)}
                   style={{
                     minHeight: 48,
                     paddingHorizontal: spacing.md,
@@ -130,7 +129,7 @@ const MarketplaceScreen = () => {
                     style={{ fontSize: ss(12), fontWeight: '700' }}
                     className={isSelected ? 'text-white' : 'text-on-surface-variant'}
                   >
-                    {category}
+                    {category.label}
                   </Text>
                 </TouchableOpacity>
               );

@@ -42,6 +42,8 @@ const {
   CUSTOMER_CAMPAIGNS_FEED_PATHS,
   CUSTOMER_OFFERS_FEED_PATHS,
   normalizeCustomerMarketplaceOffers,
+  resolveCustomerMarketplaceOffers,
+  filterCustomerItemsByCategory,
   unwrapMarketplacePayload,
   performCampaignUssdHandoff,
 } = campaignModule.exports;
@@ -154,6 +156,39 @@ test('filters non-live and expired offers before normalizing customer cards', ()
 
   assert.deepEqual(offers.map((offer) => offer.id), ['live']);
   assert.equal(offers[0].title, 'Live data offer');
+});
+
+test('rejects offers with conflicting hidden lifecycle markers even when status says active', () => {
+  const offers = normalizeCustomerOffers([
+    { id: 'scheduled-category', title: 'Hidden scheduled', status: 'active', category: 'scheduled', visible_to_mobile: true, description: 'Terms', benefit: '2GB', validity: '1 day', price: 10, currency: 'MZN' },
+    { id: 'internal-category', title: 'Hidden internal', status: 'active', category: 'internal', visible_to_mobile: true, description: 'Terms', benefit: '2GB', validity: '1 day', price: 10, currency: 'MZN' },
+    { id: 'test-type', title: 'Hidden test', status: 'active', type: 'test', visible_to_mobile: true, description: 'Terms', benefit: '2GB', validity: '1 day', price: 10, currency: 'MZN' },
+    { id: 'live', title: 'Live offer', status: 'active', category: 'data', visible_to_mobile: true, description: 'Terms', benefit: '2GB', validity: '1 day', price: 10, currency: 'MZN' },
+  ]);
+
+  assert.deepEqual(offers.map(({ id }) => id), ['live']);
+});
+
+test('offer feed selection never renders cached rows after an API error', () => {
+  const cachedPayload = { offers: [{
+    id: 1,
+    title: 'Cached offer',
+    status: 'active',
+    visible_to_mobile: true,
+    description: 'A previously loaded customer offer.',
+    benefit: '2GB data',
+    validity: '1 day',
+    price: 10,
+    currency: 'MZN',
+  }] };
+  assert.deepEqual(resolveCustomerMarketplaceOffers(cachedPayload, true), []);
+  assert.equal(resolveCustomerMarketplaceOffers(cachedPayload, false).length, 1);
+});
+
+test('offer category filtering uses a stable all key independent of translated labels', () => {
+  const offers = [{ category: 'Data' }, { category: 'Voice' }];
+  assert.deepEqual(filterCustomerItemsByCategory(offers, 'all'), offers);
+  assert.deepEqual(filterCustomerItemsByCategory(offers, 'data'), [offers[0]]);
 });
 
 test('rejects active offers without explicit title or customer terms', () => {

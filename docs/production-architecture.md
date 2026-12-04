@@ -135,3 +135,8 @@
   `ends_at`. The app maps these explicitly, filters already-expired items, and
   leaves offers hidden when required customer terms are absent. No fallback
   campaign/product catalog is embedded in the customer app.
+- Offers are discarded if the feed request errors, even when query caching
+  retains an older payload. Offer and campaign filters use a stable `all` key
+  rather than translated labels, so changing the app language cannot blank the
+  list. Home's offer search filters CVM title, description, and benefit, and
+  each result opens the same approved details/USSD confirmation flow.
