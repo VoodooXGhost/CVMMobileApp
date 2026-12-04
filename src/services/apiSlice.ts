@@ -4,7 +4,7 @@ import { logger } from './logger';
 import { getZeroRateRequestHeaders, runtimeConfig } from '../config/runtime';
 import { invalidateAuthSession, refreshAuthSession } from './session';
 import { normalizeLoyaltyPayload } from './loyalty';
-import { normalizeGamesPayload } from './games';
+import { normalizeGamesPayload, normalizeGamificationPayload } from './games';
 import { normalizeUsagePayload } from './usageSummary';
 import {
   CUSTOMER_CAMPAIGNS_FEED_PATHS,
@@ -103,19 +103,7 @@ const normalizeHomeData = (raw: any) => {
     ...loyaltySource,
   };
 
-  const normalizedGamification = source.gamification
-    ? {
-        current_streak: Number(source.gamification.current_streak ?? 0),
-        milestone_target: Number(source.gamification.milestone_target ?? 7),
-        can_spin_today: source.gamification.can_spin_today !== false,
-        last_spin_date: source.gamification.last_spin_date ?? null,
-      }
-    : {
-        current_streak: 0,
-        milestone_target: 7,
-        can_spin_today: true,
-        last_spin_date: null,
-      };
+  const normalizedGamification = normalizeGamificationPayload(source.gamification);
 
   return {
     profile: normalizedProfile,

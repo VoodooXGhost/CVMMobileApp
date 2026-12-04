@@ -230,7 +230,7 @@ const RewardsScreen = () => {
     ? safeOffers 
     : safeOffers.filter((o: any) => o.category === activeCategory);
 
-  const canSpinToday = gamification?.can_spin_today !== false;
+  const canSpinToday = gamification?.can_spin_today === true;
 
   return (
     <SafeAreaView className="flex-1 bg-surface">

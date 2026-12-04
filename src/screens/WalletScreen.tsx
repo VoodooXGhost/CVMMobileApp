@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, View, Text, SafeAreaView, ScrollView, TouchableOpacity, ActivityIndicator, Image, RefreshControl } from 'react-native';
 import { MotiView } from 'moti';
-import { ChevronRight, Smartphone, Receipt, Repeat2 } from 'lucide-react-native';
+import { Smartphone, Receipt, Repeat2 } from 'lucide-react-native';
 import { useGetAirtimeBalanceQuery, useGetHomeDataQuery, useGetTransactionsQuery } from '../services/apiSlice';
 import { useFocusEffect } from '@react-navigation/native';
 import TransferAirtimeModal from '../components/TransferAirtimeModal';
@@ -77,8 +77,20 @@ const WalletScreen = () => {
 
   if (homeError) {
     return (
-      <View className="flex-1 justify-center items-center bg-surface">
-        <Text className="font-body text-[16px] text-on-surface">{t('wallet.loadError', 'Error loading services. Please try again.')}</Text>
+      <View className="flex-1 justify-center items-center bg-surface px-lg">
+        <Text className="font-body text-[16px] text-on-surface text-center">{t('wallet.loadError', 'Unable to load services. Check your connection and try again.')}</Text>
+        {/* Retry the shared balances, activity, and services summary together. */}
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={t('wallet.retryServices', 'Retry services')}
+          accessibilityState={{ disabled: isRefreshing }}
+          disabled={isRefreshing}
+          onPress={() => void handleRefresh()}
+          style={{ minHeight: 48, minWidth: 120, justifyContent: 'center', alignItems: 'center' }}
+          className="mt-md rounded-full bg-primary px-lg"
+        >
+          <Text className="font-label font-bold text-on-primary">{isRefreshing ? t('wallet.balanceLoading', 'Loading balance...') : t('common.retry', 'Retry')}</Text>
+        </TouchableOpacity>
       </View>
     );
   }
@@ -195,11 +207,8 @@ const WalletScreen = () => {
 
         {/* Transaction History */}
         <View className="mb-lg">
-          <View className="flex-row justify-between items-center mb-md">
+          <View className="mb-md">
             <Text style={{ fontSize: ss(18) }} className="font-title font-bold text-on-surface">{t('wallet.recentActivity', 'Recent Activity')}</Text>
-            <TouchableOpacity>
-              <ChevronRight size={rs(18)} color="rgba(26, 28, 28, 0.6)" />
-            </TouchableOpacity>
           </View>
           
           <View className="space-y-sm">

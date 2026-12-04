@@ -63,7 +63,7 @@ const HomeScreen = () => {
   const { language, t } = useI18n();
   const { user } = useAuth();
   const navigation = useNavigation<any>();
-  const { data: response, isLoading, error, refetch } = useGetHomeDataQuery();
+  const { data: response, isLoading, isFetching, error, refetch } = useGetHomeDataQuery();
   const { data: airtimeBalanceResponse, isFetching: isAirtimeBalanceFetching, refetch: refetchAirtimeBalance } = useGetAirtimeBalanceQuery(undefined, {
     refetchOnMountOrArgChange: true,
   });
@@ -337,8 +337,22 @@ const HomeScreen = () => {
 
   if (error) {
     return (
-      <View className="flex-1 justify-center items-center bg-surface">
-        <Text style={{ fontSize: ss(16) }} className="font-body text-on-surface">Error loading dashboard. Please try again.</Text>
+      <View className="flex-1 justify-center items-center bg-surface px-lg">
+        <Text style={{ fontSize: ss(16) }} className="font-body text-on-surface text-center">
+          {t('home.dashboardLoadError', 'Unable to load your dashboard. Check your connection and try again.')}
+        </Text>
+        {/* Keep Home recoverable after a temporary CVM/network outage. */}
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={t('home.retryDashboard', 'Retry dashboard')}
+          accessibilityState={{ disabled: isFetching }}
+          disabled={isFetching}
+          onPress={() => void refetch()}
+          style={{ minHeight: 48, minWidth: 120, justifyContent: 'center', alignItems: 'center' }}
+          className="mt-md rounded-full bg-primary px-lg"
+        >
+          <Text className="font-label font-bold text-on-primary">{isFetching ? t('home.balanceLoading', 'Loading balance...') : t('common.retry', 'Retry')}</Text>
+        </TouchableOpacity>
       </View>
     );
   }

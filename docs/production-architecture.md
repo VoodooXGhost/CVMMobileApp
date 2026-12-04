@@ -143,3 +143,37 @@
 - Customer category names and expiry dates are localized using the selected
   English or Portuguese app language; dates use Mozambique's `Africa/Maputo`
   timezone rather than the device's unrelated locale.
+
+## Customer UI Reliability and Release State
+
+- Home and Services now expose accessible, localized retry actions when their
+  CVM-backed dashboard request fails. Services no longer shows an inert
+  navigation chevron beside Recent Activity.
+- Marketplace campaign bookmarks use the same local persistence and
+  save/unsave analytics as Home. They are customer preferences only and do not
+  mutate CVM campaign records.
+- Home gamification is treated as actionable CVM state: omitted or incomplete
+  streak, milestone, or spin-eligibility fields normalize to unavailable, and
+  a reward spin is enabled only when CVM explicitly returns
+  `can_spin_today: true`.
+- Portuguese campaign labels use customer-facing Mozambique Portuguese
+  diacritics. Campaign titles, descriptions, package terms, eligibility, and
+  USSD targets remain CVM-sourced; no product/campaign demo catalog is bundled
+  in Home or Marketplace.
+- Mobile verification: `npm run ci:check` runs all Node contract tests under
+  `tests/*.test.cjs`; the test suite and TypeScript check passed on 4 Dec 2026.
+- Gateway verification on 4 Dec 2026: direct TLS-verified HTTPS to WAF
+  `41.220.162.43` returned 200 from `/api/v1/health`. Protected
+  `/api/v1/mobile/v1/campaigns`, `/offers`, and `/home` returned 401 without
+  authentication; this does not verify customer-specific feed content.
+- Tmcel's 1 Dec 2026 email put CVM testing on hold pending package
+  stabilization and a joint resumption plan. No subsequent hold lift was
+  verified. CVM code is pushed, but deployment, live audience membership, and
+  active offer feed payloads remain unverified. Do not schedule, activate, or
+  fire the three requested packages until this hold and audience/feed gates are
+  resolved.
+- Play Console's Internal testing track was observed at version code 4. The
+  existing `tmcel-play-5.aab` is signed and targets API 36, but its compiled API
+  origin was not independently verified, it predates the latest mobile source
+  commit, and the Console still requires trader-status action. It is not
+  evidence of a releasable current build.

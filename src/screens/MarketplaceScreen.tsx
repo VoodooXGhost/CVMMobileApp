@@ -21,6 +21,8 @@ import {
   translateCampaignCategory,
   normalizeOfferAsCampaignItem,
   unwrapMarketplacePayload,
+  loadCampaignFavorites,
+  saveCampaignFavorites,
 } from '../services/campaigns';
 import { useCampaignUssdAction } from '../hooks/useCampaignUssdAction';
 
@@ -36,6 +38,7 @@ const MarketplaceScreen = () => {
   const allCategoryLabel = t('common.all', 'All');
   const [activeCategory, setActiveCategory] = useState('all');
   const [selectedCampaign, setSelectedCampaign] = useState<any | null>(null);
+  const [campaignFavorites, setCampaignFavorites] = useState<Record<string, boolean>>({});
   const handleCampaignCustomerAction = useCampaignUssdAction('marketplace');
 
   const { ss, rs, width } = useResponsiveScale();
@@ -76,6 +79,24 @@ const MarketplaceScreen = () => {
   useEffect(() => {
     track('screen_view', { name: 'marketplace' }, { screen: 'marketplace' });
   }, []);
+
+  // Restore customer bookmark choices from the same local store used on Home.
+  useEffect(() => {
+    loadCampaignFavorites().then(setCampaignFavorites);
+  }, []);
+
+  const toggleCampaignFavorite = async (campaign: CampaignItem) => {
+    const isSaved = campaignFavorites[campaign.id] ?? campaign.saved;
+    const nextValue = !isSaved;
+    const nextFavorites = { ...campaignFavorites, [campaign.id]: nextValue };
+    setCampaignFavorites(nextFavorites);
+    await saveCampaignFavorites(nextFavorites);
+    track(
+      nextValue ? 'campaign_save' : 'campaign_unsave',
+      { campaign_id: campaign.id, category: campaign.category },
+      { screen: 'marketplace', placement: 'campaign_feed' },
+    );
+  };
 
   const handleViewOffer = (product: any) => {
     track(
@@ -170,7 +191,8 @@ const MarketplaceScreen = () => {
             ) : filteredCampaigns.length > 0 ? filteredCampaigns.map((campaign) => (
               <CampaignCard
                 key={campaign.id}
-                campaign={campaign}
+                campaign={{ ...campaign, saved: campaignFavorites[campaign.id] ?? campaign.saved }}
+                onToggleSave={() => { void toggleCampaignFavorite(campaign); }}
                 onPressAction={() => {
                   track(
                     'campaign_details_open',

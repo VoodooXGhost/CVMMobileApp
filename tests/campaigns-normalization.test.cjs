@@ -50,6 +50,25 @@ const {
   performCampaignUssdHandoff,
 } = campaignModule.exports;
 
+test('Marketplace wires campaign bookmarks to persisted local favorite state', () => {
+  const marketplaceSource = fs.readFileSync(
+    path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'),
+    'utf8',
+  );
+
+  assert.match(marketplaceSource, /loadCampaignFavorites/);
+  assert.match(marketplaceSource, /saveCampaignFavorites/);
+  const cardStart = marketplaceSource.indexOf('<CampaignCard');
+  const cardEnd = marketplaceSource.indexOf('/>', cardStart);
+  assert.notEqual(cardStart, -1, 'Marketplace renders its campaign card component');
+  assert.notEqual(cardEnd, -1, 'Marketplace closes the campaign card element');
+
+  const campaignCardProps = marketplaceSource.slice(cardStart, cardEnd);
+  assert.match(campaignCardProps, /saved:\s*campaignFavorites\[campaign\.id\]\s*\?\?\s*campaign\.saved/);
+  assert.match(campaignCardProps, /onToggleSave\s*=/);
+  assert.match(marketplaceSource, /onToggleSave\s*=\s*\{[^}]*toggleCampaignFavorite\(campaign\)/);
+});
+
 test('campaign feed state prioritizes a connection error over stale cached items', () => {
   assert.equal(getCampaignFeedState({ isFetching: false, isError: true, itemCount: 2 }), 'error');
   assert.equal(getCampaignFeedState({ isFetching: true, isError: false, itemCount: 0 }), 'loading');

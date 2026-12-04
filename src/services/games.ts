@@ -12,6 +12,37 @@ export interface MobileGame {
   cooldown?: number;
 }
 
+export interface MobileGamificationState {
+  current_streak: number;
+  milestone_target: number;
+  can_spin_today: boolean;
+  last_spin_date: string | null;
+}
+
+// Gamification is actionable state, so do not infer eligibility or milestones
+// when CVM omits part of its authoritative response.
+export const normalizeGamificationPayload = (raw: any): MobileGamificationState | null => {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  if (
+    raw.current_streak === null || raw.current_streak === undefined || raw.current_streak === ''
+    || raw.milestone_target === null || raw.milestone_target === undefined || raw.milestone_target === ''
+  ) return null;
+  const streak = Number(raw.current_streak);
+  const target = Number(raw.milestone_target);
+  if (
+    !Number.isInteger(streak) || streak < 0
+    || !Number.isInteger(target) || target <= 0
+    || typeof raw.can_spin_today !== 'boolean'
+  ) return null;
+
+  return {
+    current_streak: streak,
+    milestone_target: target,
+    can_spin_today: raw.can_spin_today,
+    last_spin_date: typeof raw.last_spin_date === 'string' ? raw.last_spin_date : null,
+  };
+};
+
 const normalizeGame = (game: any, index: number): MobileGame => ({
   id: game?.id ?? game?.game_id ?? index + 1,
   type: String(game?.type ?? game?.game_type ?? game?.category ?? 'spin_wheel'),

@@ -9,7 +9,7 @@
     "web": "expo start --web",
     "typecheck": "npx expo config --json > /dev/null",
     "contract:check": "node scripts/check-analytics-contract.js",
-    "test:campaigns": "node --test tests/campaigns-normalization.test.cjs",
+    "test:campaigns": "node --test tests/*.test.cjs",
     "manifest:generate": "node scripts/generate-release-manifest.js",
     "ci:check": "npm run typecheck && npm run contract:check && npm run test:campaigns"
   },
