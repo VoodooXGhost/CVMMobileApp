@@ -42,6 +42,8 @@ import {
   normalizeCampaignFeed,
   resolveCustomerMarketplaceOffers,
   filterCustomerItemsByCategory,
+  translateCampaignCategory,
+  formatCampaignExpiry,
   shouldShowMarketplacePicks,
   saveCampaignFavorites,
   normalizeOfferAsCampaignItem,
@@ -116,7 +118,10 @@ const HomeScreen = () => {
   const allCategoryLabel = t('common.all', 'All');
   const offerCategoryOptions = [
     { key: 'all', label: allCategoryLabel },
-    ...safeCategories.map((category: string) => ({ key: category.toLowerCase(), label: category })),
+    ...safeCategories.map((category: string) => ({
+      key: category.toLowerCase(),
+      label: translateCampaignCategory(category, t),
+    })),
   ];
   const filteredOffers = filterCustomerItemsByCategory(safeOffers, activeCategory);
   const normalizedOfferSearch = offerSearchQuery.trim().toLowerCase();
@@ -480,7 +485,10 @@ const HomeScreen = () => {
             {[
               { key: 'all', label: allCategoryLabel },
               { key: 'saved', label: t('common.saved', 'Saved') },
-              ...campaignCategories.map((category: string) => ({ key: category, label: category })),
+              ...campaignCategories.map((category: string) => ({
+                key: category,
+                label: translateCampaignCategory(category, t),
+              })),
             ].map((filter: { key: string; label: string }) => (
               <TouchableOpacity
                 key={`campaign-filter-${filter.key}`}
@@ -547,7 +555,7 @@ const HomeScreen = () => {
                       <View className="flex-row items-center gap-2 flex-1 pr-sm">
                         <View className="bg-primary-container rounded-full px-2.5 py-1">
                           <Text style={{ fontSize: ss(9) }} className="font-caption text-on-primary-fixed font-black uppercase">
-                            {campaign.category}
+                            {translateCampaignCategory(campaign.category, t)}
                           </Text>
                         </View>
                         <Text style={{ fontSize: ss(10) }} className="font-caption text-on-surface-variant uppercase font-bold">
@@ -592,7 +600,7 @@ const HomeScreen = () => {
                     ) : null}
                     {campaign.expiry ? (
                       <Text style={{ fontSize: ss(11) }} className="font-label mt-1 text-on-surface-variant opacity-60">
-                        {t('home.campaignExpiry', 'Expires {date}').replace('{date}', new Date(campaign.expiry).toLocaleDateString())}
+                        {t('home.campaignExpiry', 'Expires {date}').replace('{date}', formatCampaignExpiry(campaign.expiry, language))}
                       </Text>
                     ) : null}
                     <View className="mt-md flex-row justify-between items-center gap-sm">

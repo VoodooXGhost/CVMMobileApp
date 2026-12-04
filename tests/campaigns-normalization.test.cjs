@@ -44,6 +44,8 @@ const {
   normalizeCustomerMarketplaceOffers,
   resolveCustomerMarketplaceOffers,
   filterCustomerItemsByCategory,
+  translateCampaignCategory,
+  formatCampaignExpiry,
   unwrapMarketplacePayload,
   performCampaignUssdHandoff,
 } = campaignModule.exports;
@@ -189,6 +191,22 @@ test('offer category filtering uses a stable all key independent of translated l
   const offers = [{ category: 'Data' }, { category: 'Voice' }];
   assert.deepEqual(filterCustomerItemsByCategory(offers, 'all'), offers);
   assert.deepEqual(filterCustomerItemsByCategory(offers, 'data'), [offers[0]]);
+});
+
+test('campaign categories use localized customer labels with safe fallbacks', () => {
+  const translate = (key, fallback) => key === 'campaign.categories.data' ? 'Dados' : fallback;
+  assert.equal(translateCampaignCategory('Data', translate), 'Dados');
+  assert.equal(translateCampaignCategory('Campaign type X', translate), 'Campaign type X');
+});
+
+test('campaign expiry formatting follows the selected app language and Mozambique timezone', () => {
+  const instant = '2026-12-31T23:30:00Z';
+  const english = formatCampaignExpiry(instant, 'en');
+  const portuguese = formatCampaignExpiry(instant, 'pt');
+  assert.match(english, /2027/);
+  assert.match(portuguese, /2027/);
+  assert.notEqual(english, portuguese);
+  assert.equal(formatCampaignExpiry('not-a-date', 'pt'), '');
 });
 
 test('rejects active offers without explicit title or customer terms', () => {

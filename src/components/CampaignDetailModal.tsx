@@ -6,7 +6,7 @@ import { useResponsiveScale } from '../hooks/useResponsiveScale';
 import { useI18n } from '../services/i18n';
 import { formatOfferPrice } from '../services/formatters';
 import { Colors } from '../theme/tokens';
-import { CampaignItem } from '../services/campaigns';
+import { CampaignItem, formatCampaignExpiry, translateCampaignCategory } from '../services/campaigns';
 
 interface CampaignDetailModalProps {
   visible: boolean;
@@ -58,7 +58,7 @@ export default function CampaignDetailModal({ visible, onClose, campaign, onCust
                 {t('campaign.category', 'Category')}
               </Text>
               <Text style={{ flex: 1, textAlign: 'right', fontSize: ss(12), fontWeight: '700', color: Colors.primary }}>
-                {campaign.category}
+                {translateCampaignCategory(campaign.category, t)}
               </Text>
             </View>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -119,7 +119,7 @@ export default function CampaignDetailModal({ visible, onClose, campaign, onCust
                   {t('campaign.expires', 'Expires On')}
                 </Text>
                 <Text style={{ fontSize: ss(12), fontWeight: '700', color: Colors.primary }}>
-                  {new Date(campaign.expiry).toLocaleDateString()}
+                  {formatCampaignExpiry(campaign.expiry, language)}
                 </Text>
               </View>
             ) : null}

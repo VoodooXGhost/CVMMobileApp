@@ -140,3 +140,6 @@
   rather than translated labels, so changing the app language cannot blank the
   list. Home's offer search filters CVM title, description, and benefit, and
   each result opens the same approved details/USSD confirmation flow.
+- Customer category names and expiry dates are localized using the selected
+  English or Portuguese app language; dates use Mozambique's `Africa/Maputo`
+  timezone rather than the device's unrelated locale.

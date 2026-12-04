@@ -488,6 +488,30 @@ export const filterCustomerItemsByCategory = <T extends { category?: string }>(i
     ? items
     : items.filter((item) => item.category?.toLowerCase() === categoryKey.toLowerCase());
 
+export const translateCampaignCategory = (
+  category: string,
+  translate: (key: string, fallback?: string) => string,
+) => {
+  const label = safeText(category, '');
+  return label ? translate(`campaign.categories.${label.toLowerCase()}`, label) : '';
+};
+
+export const formatCampaignExpiry = (value: string, language: 'en' | 'pt') => {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '';
+  const locale = language === 'pt' ? 'pt-MZ' : 'en-MZ';
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'Africa/Maputo',
+    }).format(date);
+  } catch (_error) {
+    return date.toISOString().slice(0, 10);
+  }
+};
+
 export const normalizeCampaignFeed = (raw: any) => {
   const source = raw?.data ?? raw ?? {};
   const campaigns = Array.isArray(source.campaigns)

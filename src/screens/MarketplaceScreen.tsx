@@ -18,6 +18,7 @@ import {
   normalizeCampaignFeed,
   resolveCustomerMarketplaceOffers,
   filterCustomerItemsByCategory,
+  translateCampaignCategory,
   normalizeOfferAsCampaignItem,
   unwrapMarketplacePayload,
 } from '../services/campaigns';
@@ -61,7 +62,10 @@ const MarketplaceScreen = () => {
   ].filter(Boolean)));
   const categoryOptions = [
     { key: 'all', label: allCategoryLabel },
-    ...visibleCategories.map((category: string) => ({ key: category.toLowerCase(), label: category })),
+    ...visibleCategories.map((category: string) => ({
+      key: category.toLowerCase(),
+      label: translateCampaignCategory(category, t),
+    })),
   ];
 
   const refreshFeeds = () => {

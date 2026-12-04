@@ -4,7 +4,7 @@ import { Bookmark, Tag } from 'lucide-react-native';
 import { useResponsiveScale } from '../hooks/useResponsiveScale';
 import { Colors } from '../theme/tokens';
 import { useI18n } from '../services/i18n';
-import { CampaignItem } from '../services/campaigns';
+import { CampaignItem, formatCampaignExpiry, translateCampaignCategory } from '../services/campaigns';
 
 interface CampaignCardProps {
   campaign: CampaignItem;
@@ -14,7 +14,7 @@ interface CampaignCardProps {
 
 export default function CampaignCard({ campaign, onPressAction, onToggleSave }: CampaignCardProps) {
   const { ss, rs } = useResponsiveScale();
-  const { t } = useI18n();
+  const { language, t } = useI18n();
 
   const getCategoryColor = () => {
     switch (campaign.category?.toLowerCase()) {
@@ -48,7 +48,7 @@ export default function CampaignCard({ campaign, onPressAction, onToggleSave }: 
             <Tag size={rs(18)} color="#111316" />
           </View>
           <Text style={{ fontSize: ss(11), fontWeight: '700', color: Colors.on_surface_variant, textTransform: 'uppercase' }}>
-            {campaign.category}
+            {translateCampaignCategory(campaign.category, t)}
           </Text>
         </View>
 
@@ -85,7 +85,7 @@ export default function CampaignCard({ campaign, onPressAction, onToggleSave }: 
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         {campaign.expiry ? (
           <Text style={{ fontSize: ss(11), color: Colors.on_surface_variant, opacity: 0.6 }}>
-            {t('campaign.expiresShort', 'Expires')}: {new Date(campaign.expiry).toLocaleDateString()}
+            {t('campaign.expiresShort', 'Expires')}: {formatCampaignExpiry(campaign.expiry, language)}
           </Text>
         ) : <View />}
         <TouchableOpacity
