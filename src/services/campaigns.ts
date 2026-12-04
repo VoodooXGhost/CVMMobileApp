@@ -32,6 +32,10 @@ export interface CampaignItem {
   eligibility: string;
   customer_eligible: boolean | null;
   benefit: string;
+  price?: number | string;
+  currency?: string;
+  validity: string;
+  menu_instructions: string;
   cta_label: string;
   action_type: CampaignActionType;
   action_payload: CampaignActionPayload;
@@ -191,6 +195,21 @@ export const normalizeCustomerOffers = (items: any[]) =>
 export const shouldShowMarketplacePicks = (offers: unknown): offers is any[] =>
   Array.isArray(offers) && offers.length > 0;
 
+/** Keep transport failures distinct from an authoritative empty customer feed. */
+export const getCampaignFeedState = ({
+  isFetching,
+  isError,
+  itemCount,
+}: {
+  isFetching: boolean;
+  isError: boolean;
+  itemCount: number;
+}): 'loading' | 'error' | 'empty' | 'ready' => {
+  if (isError) return 'error';
+  if (isFetching && itemCount === 0) return 'loading';
+  return itemCount > 0 ? 'ready' : 'empty';
+};
+
 const normalizeEligibility = (item: any): boolean | null => {
   const eligibilityPayload = safeObject(item?.eligibility);
   const eligibility = safeText(
@@ -268,8 +287,15 @@ export const normalizeCampaignItem = (item: any, index = 0): CampaignItem => {
     Number.isFinite(purchaseAmount) &&
     purchaseAmount > 0;
   const isCustomerSafeAction = Boolean(eligibleUssdAction);
+  const customerPrice = customerDisplayPrice(item);
+  const menuInstructions = isCustomerSafeAction
+    ? safeCustomerCopy(actionPayload.menu_instructions ?? actionPayload.menu_instruction)
+    : '';
   const normalizedActionPayload = isCustomerSafeAction
-    ? { ussd_code: safeUssdTarget(actionPayload.ussd_code ?? actionPayload.ussd) }
+    ? {
+        ussd_code: safeUssdTarget(actionPayload.ussd_code ?? actionPayload.ussd),
+        ...(menuInstructions ? { menu_instructions: menuInstructions } : {}),
+      }
     : {};
   const customerDisplay = safeObject(item?.customer_display);
   const categoryValue = safeText(
@@ -292,6 +318,10 @@ export const normalizeCampaignItem = (item: any, index = 0): CampaignItem => {
     eligibility: customerEligibility === true ? 'Available to you.' : customerEligibility === false ? 'Not currently available.' : 'Eligibility may apply.',
     customer_eligible: customerEligibility,
     benefit: safeCustomerCopy(customerDisplay.benefit ?? item?.benefit ?? item?.reward ?? item?.offer_value),
+    price: customerPrice,
+    currency: safeText(customerDisplay.currency, '').toUpperCase(),
+    validity: safeCustomerCopy(customerDisplay.validity ?? customerDisplay.valid_for),
+    menu_instructions: menuInstructions,
     cta_label: isCustomerSafeAction ? safeText(item?.cta_label ?? customerAction.label, 'Continue via Tmcel') : 'View Details',
     action_type: isCustomerSafeAction ? 'ussd' : 'none',
     action_payload: normalizedActionPayload,
@@ -304,6 +334,15 @@ export const normalizeCampaignItem = (item: any, index = 0): CampaignItem => {
     last_action_status: (item?.last_action_status as CampaignLastActionStatus) ?? 'idle',
   };
 };
+
+function customerDisplayPrice(item: any): number | string | undefined {
+  const value = safeObject(item?.customer_display).price;
+  return typeof value === 'number' && Number.isFinite(value)
+    ? value
+    : typeof value === 'string' && value.trim()
+      ? value.trim()
+      : undefined;
+}
 
 export const normalizeOfferAsCampaignItem = (item: any, index = 0): CampaignItem =>
   normalizeCampaignItem(

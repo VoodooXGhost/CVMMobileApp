@@ -34,13 +34,12 @@ import { formatMznCurrency, formatOfferPrice } from '../services/formatters';
 import { platformStorage } from '../services/storage';
 import {
   CampaignItem,
-  loadCampaignCache,
+  getCampaignFeedState,
   loadCampaignFavorites,
   normalizeCampaignFeed,
   normalizeCustomerOfferForDisplay,
   normalizeCustomerOffers,
   shouldShowMarketplacePicks,
-  saveCampaignCache,
   saveCampaignFavorites,
   normalizeOfferAsCampaignItem,
 } from '../services/campaigns';
@@ -71,9 +70,7 @@ const HomeScreen = () => {
   const [selectedCampaign, setSelectedCampaign] = useState<CampaignItem | null>(null);
   const handleCampaignCustomerAction = useCampaignUssdAction('home');
   const [campaignFilter, setCampaignFilter] = useState('all');
-  const [campaigns, setCampaigns] = useState<CampaignItem[]>([]);
   const [campaignFavorites, setCampaignFavoritesState] = useState<Record<string, boolean>>({});
-  const [campaignErrorMessage, setCampaignErrorMessage] = useState<string | null>(null);
   const [marketingEnabled, setMarketingEnabled] = useState(true);
   const [campaignEnabled, setCampaignEnabled] = useState(true);
   const [notifCursor, setNotifCursor] = useState<string | null>(null);
@@ -102,6 +99,7 @@ const HomeScreen = () => {
 
   const homeData = response?.data || {};
   const { profile, offers, categories } = homeData;
+  const campaigns = normalizeCampaignFeed(campaignResponse?.data).campaigns;
   const airtimeBalancePayload = airtimeBalanceResponse?.data ?? airtimeBalanceResponse ?? {};
   const resolvedAirtimeBalance = airtimeBalancePayload?.airtimeBalance
     ?? airtimeBalancePayload?.airtime_balance
@@ -146,44 +144,8 @@ const HomeScreen = () => {
   }, []);
 
   useEffect(() => {
-    const loadCampaignState = async () => {
-      const [favorites, cache] = await Promise.all([
-        loadCampaignFavorites(),
-        loadCampaignCache(),
-      ]);
-      setCampaignFavoritesState(favorites);
-      if (cache?.campaigns?.length) {
-        setCampaigns(normalizeCampaignFeed({ campaigns: cache.campaigns }).campaigns);
-      }
-    };
-    loadCampaignState();
+    loadCampaignFavorites().then(setCampaignFavoritesState);
   }, []);
-
-  useEffect(() => {
-    if (!campaignResponse?.data) {
-      return;
-    }
-    const feed = normalizeCampaignFeed(campaignResponse.data);
-    setCampaigns(feed.campaigns);
-    setCampaignErrorMessage(null);
-    saveCampaignCache(feed);
-  }, [campaignResponse]);
-
-  useEffect(() => {
-    if (!campaignError) {
-      return;
-    }
-    const restoreCache = async () => {
-      const cached = await loadCampaignCache();
-      if (cached?.campaigns?.length) {
-        setCampaigns(normalizeCampaignFeed({ campaigns: cached.campaigns }).campaigns);
-        setCampaignErrorMessage(null);
-        return;
-      }
-      setCampaignErrorMessage(t('home.campaignEmpty', 'No campaigns available right now.'));
-    };
-    restoreCache();
-  }, [campaignError, t]);
 
   useEffect(() => {
     if (!notificationResponse?.data) return;
@@ -213,6 +175,11 @@ const HomeScreen = () => {
     if (campaignFilter === 'all') return true;
     if (campaignFilter === 'saved') return Boolean(campaignFavorites[item.id] ?? item.saved);
     return item.category === campaignFilter;
+  });
+  const campaignFeedState = getCampaignFeedState({
+    isFetching: isCampaignsFetching,
+    isError: Boolean(campaignError),
+    itemCount: visibleCampaigns.length,
   });
 
   const unreadVisibleCount = filteredNotifications.filter((item: any) => !item.is_read).length;
@@ -292,13 +259,6 @@ const HomeScreen = () => {
     const nextFavorites = { ...campaignFavorites, [campaign.id]: nextValue };
     setCampaignFavoritesState(nextFavorites);
     await saveCampaignFavorites(nextFavorites);
-    setCampaigns((prev) =>
-      prev.map((item) =>
-        item.id === campaign.id
-          ? { ...item, saved: nextValue }
-          : item,
-      ),
-    );
     track(
       nextValue ? 'campaign_save' : 'campaign_unsave',
       { campaign_id: campaign.id, category: campaign.category },
@@ -507,15 +467,27 @@ const HomeScreen = () => {
             ))}
           </ScrollView>
 
-          {campaignErrorMessage ? (
+          {campaignFeedState === 'error' ? (
             <View className="bg-surface-container-lowest rounded-xl p-md mb-md shadow-sm items-center justify-center">
-              <Text style={{ fontSize: ss(14) }} className="font-body text-on-surface">{campaignErrorMessage}</Text>
+              <Text style={{ fontSize: ss(14) }} className="font-body text-on-surface text-center">
+                {t('home.campaignLoadError', 'Campaigns could not be loaded. Check your connection and try again.')}
+              </Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={t('common.retry', 'Retry')}
+                onPress={() => void refetchCampaigns()}
+                className="mt-sm rounded-full bg-surface-container-high px-md py-sm"
+              >
+                <Text style={{ fontSize: ss(12) }} className="font-label text-primary font-bold">
+                  {t('common.retry', 'Retry')}
+                </Text>
+              </TouchableOpacity>
             </View>
-          ) : isCampaignsFetching && campaigns.length === 0 ? (
+          ) : campaignFeedState === 'loading' ? (
             <View className="bg-surface-container-lowest rounded-xl p-md mb-md shadow-sm items-center justify-center">
               <ActivityIndicator size="small" color="#111316" />
             </View>
-          ) : visibleCampaigns.length === 0 ? (
+          ) : campaignFeedState === 'empty' ? (
             <View className="bg-surface-container-lowest rounded-xl p-md mb-md shadow-sm items-center justify-center">
               <Text style={{ fontSize: ss(14) }} className="font-body text-on-surface">
                 {t('home.campaignEmpty', 'No campaigns available right now.')}

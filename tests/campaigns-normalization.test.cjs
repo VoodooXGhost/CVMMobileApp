@@ -37,9 +37,17 @@ const {
   normalizeCustomerOffers,
   normalizeCustomerOfferForDisplay,
   shouldShowMarketplacePicks,
+  getCampaignFeedState,
   unwrapMarketplacePayload,
   performCampaignUssdHandoff,
 } = campaignModule.exports;
+
+test('campaign feed state prioritizes a connection error over stale cached items', () => {
+  assert.equal(getCampaignFeedState({ isFetching: false, isError: true, itemCount: 2 }), 'error');
+  assert.equal(getCampaignFeedState({ isFetching: true, isError: false, itemCount: 0 }), 'loading');
+  assert.equal(getCampaignFeedState({ isFetching: false, isError: false, itemCount: 0 }), 'empty');
+  assert.equal(getCampaignFeedState({ isFetching: false, isError: false, itemCount: 2 }), 'ready');
+});
 
 test('does not treat a workflow type of scheduled as an active campaign', () => {
   const feed = normalizeCampaignFeed({
@@ -296,6 +304,39 @@ test('exposes a USSD CTA only when CVM explicitly marks it safe and eligible', (
   assert.equal(safe.customer_action_enabled, true);
   assert.equal(safe.action_type, 'ussd');
   assert.equal(inferred.customer_action_enabled, false);
+});
+
+test('preserves customer display terms and menu guidance only for an approved USSD action', () => {
+  const item = normalizeCampaignItem({
+    id: 'malta-10',
+    title: 'Malta M 10MT',
+    status: 'active',
+    visible_to_mobile: true,
+    is_eligible: true,
+    customer_display: { price: 10, currency: 'MZN', validity: '1 day', benefit: '32 minutes and 40 SMS' },
+    customer_action: {
+      enabled: true,
+      customer_safe: true,
+      type: 'ussd',
+      label: 'Continue on phone menu',
+      payload: { ussd_code: '*123#', menu_instruction: 'Select option 6, Malta M', operator_note: 'internal note' },
+    },
+  });
+
+  assert.equal(item.price, 10);
+  assert.equal(item.currency, 'MZN');
+  assert.equal(item.validity, '1 day');
+  assert.equal(item.menu_instructions, 'Select option 6, Malta M');
+  assert.equal(JSON.stringify(item).includes('internal note'), false);
+
+  const unapproved = normalizeCampaignItem({
+    ...{
+      id: 'malta-hidden', status: 'active', visible_to_mobile: true, is_eligible: true,
+      customer_display: { price: 10, currency: 'MZN', validity: '1 day' },
+      customer_action: { enabled: false, customer_safe: false, type: 'ussd', payload: { ussd_code: '*123#', menu_instruction: 'Select option 6' } },
+    },
+  });
+  assert.equal(unapproved.menu_instructions, '');
 });
 
 test('does not surface legacy purchase metadata as an in-app payment CTA', () => {

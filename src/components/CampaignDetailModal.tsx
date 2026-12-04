@@ -4,6 +4,7 @@ import { X } from 'lucide-react-native';
 import { AppButton } from './Primitives';
 import { useResponsiveScale } from '../hooks/useResponsiveScale';
 import { useI18n } from '../services/i18n';
+import { formatOfferPrice } from '../services/formatters';
 import { Colors } from '../theme/tokens';
 import { CampaignItem } from '../services/campaigns';
 
@@ -15,7 +16,7 @@ interface CampaignDetailModalProps {
 }
 
 export default function CampaignDetailModal({ visible, onClose, campaign, onCustomerAction }: CampaignDetailModalProps) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { ss } = useResponsiveScale();
 
   if (!campaign) return null;
@@ -74,6 +75,36 @@ export default function CampaignDetailModal({ visible, onClose, campaign, onCust
                 </Text>
                 <Text style={{ flex: 1, textAlign: 'right', fontSize: ss(12), fontWeight: '700', color: Colors.primary }}>
                   {campaign.benefit}
+                </Text>
+              </View>
+            ) : null}
+            {campaign.price !== undefined ? (
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: ss(12) }}>
+                <Text style={{ fontSize: ss(12), fontWeight: '600', color: Colors.on_surface_variant }}>
+                  {t('campaign.price', 'Price')}
+                </Text>
+                <Text style={{ flex: 1, textAlign: 'right', fontSize: ss(12), fontWeight: '700', color: Colors.primary }}>
+                  {formatOfferPrice(campaign.price, campaign.currency, language)}
+                </Text>
+              </View>
+            ) : null}
+            {campaign.validity ? (
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: ss(12) }}>
+                <Text style={{ fontSize: ss(12), fontWeight: '600', color: Colors.on_surface_variant }}>
+                  {t('campaign.validity', 'Validity')}
+                </Text>
+                <Text style={{ flex: 1, textAlign: 'right', fontSize: ss(12), fontWeight: '700', color: Colors.primary }}>
+                  {campaign.validity}
+                </Text>
+              </View>
+            ) : null}
+            {campaign.menu_instructions ? (
+              <View style={{ gap: ss(4) }}>
+                <Text style={{ fontSize: ss(12), fontWeight: '600', color: Colors.on_surface_variant }}>
+                  {t('campaign.menuInstructions', 'Phone menu instructions')}
+                </Text>
+                <Text style={{ fontSize: ss(13), fontWeight: '600', color: Colors.primary, lineHeight: ss(18) }}>
+                  {campaign.menu_instructions}
                 </Text>
               </View>
             ) : null}
