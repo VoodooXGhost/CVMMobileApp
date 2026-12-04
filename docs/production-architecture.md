@@ -130,3 +130,8 @@
   copy. Cached campaign data is normalized through the same rules before being
   rendered, and Home/Marketplace offer cards use a whitelisted display model
   rather than rendering raw feed objects.
+- CVM's approved mobile projection places customer copy under
+  `customer_display.summary` and `customer_display.benefit`, and expiry under
+  `ends_at`. The app maps these explicitly, filters already-expired items, and
+  leaves offers hidden when required customer terms are absent. No fallback
+  campaign/product catalog is embedded in the customer app.

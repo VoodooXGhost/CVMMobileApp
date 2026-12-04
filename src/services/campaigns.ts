@@ -174,7 +174,7 @@ const normalizeStatus = (item: any) => {
 };
 
 const isNotExpiredOrScheduled = (item: any) => {
-  const expiry = item?.expiry ?? item?.expires_at ?? item?.end_date;
+  const expiry = item?.expiry ?? item?.expires_at ?? item?.end_date ?? item?.ends_at;
   if (expiry) {
     const expiryTime = new Date(expiry).getTime();
     if (Number.isFinite(expiryTime) && expiryTime < Date.now()) return false;
@@ -373,7 +373,7 @@ export const normalizeCampaignItem = (item: any, index = 0): CampaignItem => {
     category,
     priority: safeText(item?.priority, 'normal'),
     status: normalizeStatus(item),
-    expiry: safeText(item?.expiry ?? item?.expires_at ?? item?.end_date, ''),
+    expiry: safeText(item?.expiry ?? item?.expires_at ?? item?.end_date ?? item?.ends_at, ''),
     eligibility: customerEligibility === true ? 'Available to you.' : customerEligibility === false ? 'Not currently available.' : 'Eligibility may apply.',
     customer_eligible: customerEligibility,
     benefit: customerBenefit(item),

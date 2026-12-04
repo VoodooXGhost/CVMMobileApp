@@ -414,6 +414,62 @@ test('maps explicit nested CVM customer display terms without inventing missing 
   assert.equal(incomplete, undefined);
 });
 
+test('normalizes the CVM mobile offer contract including ends_at and approved USSD instructions', () => {
+  const [offer] = normalizeCustomerMarketplaceOffers({
+    offers: [{
+      id: 'cvm-mal-ta-20',
+      item_kind: 'offer',
+      title: 'Malta M 20MT',
+      category: 'bundle',
+      status: 'active',
+      visible_to_mobile: true,
+      eligibility: { status: 'eligible', is_eligible: true },
+      starts_at: '2026-12-03T00:00:00Z',
+      ends_at: '2027-01-01T00:00:00Z',
+      customer_display: {
+        title: 'Malta M 20MT',
+        summary: 'Voice, SMS and data for three days.',
+        benefit: '45 minutes, 200MB and 40 SMS',
+        price: 20,
+        currency: 'MZN',
+        validity: '3 days',
+      },
+      customer_action: {
+        enabled: true,
+        customer_safe: true,
+        type: 'ussd',
+        label: 'Continue via Tmcel',
+        payload: { ussd_code: '*123#', menu_instructions: 'Select option 6, Malta M.' },
+      },
+    }],
+  });
+
+  assert.equal(offer.id, 'cvm-mal-ta-20');
+  assert.equal(offer.description, 'Voice, SMS and data for three days.');
+  assert.equal(offer.benefit, '45 minutes, 200MB and 40 SMS');
+  assert.equal(offer.expiry, '2027-01-01T00:00:00Z');
+  assert.equal(offer.customer_action_enabled, true);
+  assert.equal(offer.action_payload.menu_instructions, 'Select option 6, Malta M.');
+});
+
+test('filters CVM offers whose ends_at has already passed', () => {
+  const offers = normalizeCustomerOffers([{
+    id: 'expired-cvm',
+    title: 'Expired bundle',
+    status: 'active',
+    visible_to_mobile: true,
+    eligibility: { is_eligible: true },
+    description: 'An expired offer.',
+    benefit: 'Data bundle',
+    validity: '1 day',
+    price: 10,
+    currency: 'MZN',
+    ends_at: '2020-01-01T00:00:00Z',
+  }]);
+
+  assert.deepEqual(offers, []);
+});
+
 test('formats offer points and only labels explicitly-MZN amounts as currency', () => {
   const formatterSource = fs.readFileSync(path.join(__dirname, '../src/services/formatters.ts'), 'utf8');
   const formatterCompiled = typescript.transpileModule(formatterSource, {
