@@ -23,6 +23,7 @@ import {
   useGetHomeDataQuery,
   useGetAirtimeBalanceQuery,
   useGetCampaignsDataQuery,
+  useGetCvmMarketplaceQuery,
   useGetNotificationsQuery,
   useMarkAllNotificationsReadMutation,
   useMarkNotificationsReadMutation,
@@ -37,8 +38,8 @@ import {
   getCampaignFeedState,
   loadCampaignFavorites,
   normalizeCampaignFeed,
-  normalizeCustomerOfferForDisplay,
-  normalizeCustomerOffers,
+  normalizeCustomerMarketplaceOffers,
+  unwrapMarketplacePayload,
   shouldShowMarketplacePicks,
   saveCampaignFavorites,
   normalizeOfferAsCampaignItem,
@@ -62,6 +63,11 @@ const HomeScreen = () => {
   const { data: airtimeBalanceResponse, refetch: refetchAirtimeBalance } = useGetAirtimeBalanceQuery(undefined, {
     refetchOnMountOrArgChange: true,
   });
+  const {
+    data: marketplaceResponse,
+    error: marketplaceError,
+    refetch: refetchMarketplace,
+  } = useGetCvmMarketplaceQuery();
   const { data: campaignResponse, isFetching: isCampaignsFetching, error: campaignError, refetch: refetchCampaigns } = useGetCampaignsDataQuery();
   const [activeCategory, setActiveCategory] = useState('All');
   const [searchVisible, setSearchVisible] = useState(false);
@@ -98,16 +104,16 @@ const HomeScreen = () => {
   }, []);
 
   const homeData = response?.data || {};
-  const { profile, offers, categories } = homeData;
+  const { profile } = homeData;
   const campaigns = normalizeCampaignFeed(campaignResponse?.data).campaigns;
   const airtimeBalancePayload = airtimeBalanceResponse?.data ?? airtimeBalanceResponse ?? {};
   const resolvedAirtimeBalance = airtimeBalancePayload?.airtimeBalance
     ?? airtimeBalancePayload?.airtime_balance
     ?? profile?.balances?.airtime
     ?? '0.00';
-  const safeOffers = normalizeCustomerOffers(Array.isArray(offers) ? offers : [])
-    .map((offer: any, index: number) => normalizeCustomerOfferForDisplay(offer, index));
-  const safeCategories = Array.isArray(categories) ? categories : [];
+  const marketplacePayload = unwrapMarketplacePayload(marketplaceResponse);
+  const safeOffers = normalizeCustomerMarketplaceOffers(marketplacePayload);
+  const safeCategories = Array.from(new Set(safeOffers.map((offer) => offer.category).filter(Boolean)));
   const allCategoryLabel = t('common.all', 'All');
   const filteredOffers = safeOffers.filter(
     (offer: any) => activeCategory === allCategoryLabel || offer.category === activeCategory,
@@ -631,6 +637,23 @@ const HomeScreen = () => {
               ))}
            </View>
         </View>
+        )}
+        {marketplaceError && (
+          <View className="mb-lg items-center rounded-xl bg-surface-container-lowest p-md">
+            <Text style={{ fontSize: ss(13) }} className="font-body text-on-surface text-center">
+              {t('home.offersLoadError', 'Offers could not be loaded. Check your connection and try again.')}
+            </Text>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={t('common.retry', 'Retry')}
+              onPress={() => void refetchMarketplace()}
+              className="mt-sm rounded-full bg-surface-container-high px-md py-sm"
+            >
+              <Text style={{ fontSize: ss(12) }} className="font-label text-primary font-bold">
+                {t('common.retry', 'Retry')}
+              </Text>
+            </TouchableOpacity>
+          </View>
         )}
       </ScrollView>
 

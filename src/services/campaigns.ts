@@ -57,6 +57,8 @@ export interface CampaignActionAttemptRequest {
 const CAMPAIGN_CACHE_KEY = 'campaign_feed_cache_v2';
 const CAMPAIGN_FAVORITES_KEY = 'campaign_favorites_v1';
 const CAMPAIGN_STATUS_KEY = 'campaign_last_actions_v1';
+export const CUSTOMER_CAMPAIGNS_FEED_PATHS = ['/api/v1/mobile/v1/campaigns'];
+export const CUSTOMER_OFFERS_FEED_PATHS = ['/api/v1/mobile/v1/offers'];
 
 const safeParse = (raw: string | null) => {
   if (!raw) return null;
@@ -397,6 +399,13 @@ export const normalizeCustomerOfferForDisplay = (item: any, index = 0) => {
     action_payload: normalized.action_payload,
     customer_action: customerAction,
   };
+};
+
+/** Use one CVM-only offer feed and sanitizer wherever customer offers are displayed. */
+export const normalizeCustomerMarketplaceOffers = (raw: any) => {
+  const source = unwrapMarketplacePayload(raw);
+  const offers = Array.isArray(source.offers) ? source.offers : Array.isArray(source) ? source : [];
+  return normalizeCustomerOffers(offers).map((offer, index) => normalizeCustomerOfferForDisplay(offer, index));
 };
 
 export const normalizeCampaignFeed = (raw: any) => {

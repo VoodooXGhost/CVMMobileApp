@@ -15,8 +15,7 @@ import CampaignDetailModal from '../components/CampaignDetailModal';
 import {
   CampaignItem,
   normalizeCampaignFeed,
-  normalizeCustomerOfferForDisplay,
-  normalizeCustomerOffers,
+  normalizeCustomerMarketplaceOffers,
   normalizeOfferAsCampaignItem,
   unwrapMarketplacePayload,
 } from '../services/campaigns';
@@ -43,9 +42,8 @@ const MarketplaceScreen = () => {
 
   const marketplacePayload = unwrapMarketplacePayload(marketplaceData);
   const campaignPayload = unwrapMarketplacePayload(campaignFeed);
-  const { campaigns = [], offers = [] } = marketplacePayload;
-  const safeOffers = normalizeCustomerOffers(Array.isArray(offers) ? offers : [])
-    .map((offer: any, index: number) => normalizeCustomerOfferForDisplay(offer, index));
+  const { campaigns = [] } = marketplacePayload;
+  const safeOffers = normalizeCustomerMarketplaceOffers(marketplacePayload);
   const safeCampaigns: CampaignItem[] = normalizeCampaignFeed({
     campaigns: campaignPayload?.campaigns ?? campaigns,
   }).campaigns;

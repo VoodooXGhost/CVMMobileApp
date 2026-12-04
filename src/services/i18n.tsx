@@ -73,6 +73,7 @@ const translations = {
       campaignDetailsTitle: 'Campaign / Offer Details',
       campaignEmpty: 'No campaigns available right now.',
       campaignLoadError: 'Campaigns could not be loaded. Check your connection and try again.',
+      offersLoadError: 'Offers could not be loaded. Check your connection and try again.',
     },
     nav: {
       home: 'Home',
@@ -391,6 +392,7 @@ const translations = {
       campaignDetailsTitle: 'Detalhes da Campanha / Oferta',
       campaignEmpty: 'Nao existem campanhas disponiveis neste momento.',
       campaignLoadError: 'Nao foi possivel carregar as campanhas. Verifique a ligacao e tente novamente.',
+      offersLoadError: 'Nao foi possivel carregar as ofertas. Verifique a ligacao e tente novamente.',
     },
     nav: {
       home: 'Inicio',

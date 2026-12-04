@@ -38,6 +38,9 @@ const {
   normalizeCustomerOfferForDisplay,
   shouldShowMarketplacePicks,
   getCampaignFeedState,
+  CUSTOMER_CAMPAIGNS_FEED_PATHS,
+  CUSTOMER_OFFERS_FEED_PATHS,
+  normalizeCustomerMarketplaceOffers,
   unwrapMarketplacePayload,
   performCampaignUssdHandoff,
 } = campaignModule.exports;
@@ -47,6 +50,27 @@ test('campaign feed state prioritizes a connection error over stale cached items
   assert.equal(getCampaignFeedState({ isFetching: true, isError: false, itemCount: 0 }), 'loading');
   assert.equal(getCampaignFeedState({ isFetching: false, isError: false, itemCount: 0 }), 'empty');
   assert.equal(getCampaignFeedState({ isFetching: false, isError: false, itemCount: 2 }), 'ready');
+});
+
+test('customer campaign and offer feeds use only the canonical CVM mobile endpoints', () => {
+  assert.deepEqual(CUSTOMER_CAMPAIGNS_FEED_PATHS, ['/api/v1/mobile/v1/campaigns']);
+  assert.deepEqual(CUSTOMER_OFFERS_FEED_PATHS, ['/api/v1/mobile/v1/offers']);
+});
+
+test('marketplace offer normalization reads only the shared CVM offers feed', () => {
+  const payload = {
+    data: {
+      offers: [
+        { id: 15, title: 'CVM Data Bundle', status: 'active', is_active: true, visible_to_mobile: true, customer_eligible: true, currency: 'MZN', price: 20 },
+        { id: 16, title: 'Expired Bundle', status: 'expired', is_active: false, visible_to_mobile: true, customer_eligible: true, price: 10 },
+      ],
+    },
+  };
+  const fromHome = normalizeCustomerMarketplaceOffers(payload);
+  const fromMarketplace = normalizeCustomerMarketplaceOffers(payload);
+
+  assert.deepEqual(fromHome, fromMarketplace);
+  assert.deepEqual(fromHome.map(({ id, title }) => ({ id, title })), [{ id: '15', title: 'CVM Data Bundle' }]);
 });
 
 test('does not treat a workflow type of scheduled as an active campaign', () => {

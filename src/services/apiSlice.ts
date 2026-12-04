@@ -5,7 +5,12 @@ import { getZeroRateRequestHeaders, runtimeConfig } from '../config/runtime';
 import { invalidateAuthSession, refreshAuthSession } from './session';
 import { normalizeLoyaltyPayload } from './loyalty';
 import { normalizeGamesPayload } from './games';
-import { normalizeCampaignFeed, normalizeCustomerOffers } from './campaigns';
+import {
+  CUSTOMER_CAMPAIGNS_FEED_PATHS,
+  CUSTOMER_OFFERS_FEED_PATHS,
+  normalizeCampaignFeed,
+  normalizeCustomerOffers,
+} from './campaigns';
 
 /**
  * Enterprise API Slice using RTK Query.
@@ -437,7 +442,7 @@ export const apiSlice = createApi({
     getOffersData: builder.query<any, void>({
       queryFn: (_arg, api, extraOptions) =>
         queryWithFallback(
-          ['/api/v1/mobile/v1/offers', '/api/shop'],
+          CUSTOMER_OFFERS_FEED_PATHS,
           api,
           extraOptions,
           'getOffersData',
@@ -447,7 +452,7 @@ export const apiSlice = createApi({
     getCampaignsData: builder.query<any, void>({
       queryFn: (_arg, api, extraOptions) =>
         queryWithFallback(
-          ['/api/v1/mobile/v1/campaigns', '/api/campaigns'],
+          CUSTOMER_CAMPAIGNS_FEED_PATHS,
           api,
           extraOptions,
           'getCampaignsData',
@@ -715,7 +720,7 @@ export const apiSlice = createApi({
     getCvmMarketplace: builder.query<any, void>({
       queryFn: (_arg, api, extraOptions) =>
         queryWithFallback(
-          ['/api/v1/mobile/v1/offers', '/api/v1/mobile/v1/marketplace', '/api/marketplace', '/api/shop'],
+          CUSTOMER_OFFERS_FEED_PATHS,
           api,
           extraOptions,
           'getCvmMarketplace',
