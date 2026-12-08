@@ -90,7 +90,7 @@ export default function CampaignCard({ campaign, onPressAction, onToggleSave }: 
         ) : <View />}
         <TouchableOpacity
           accessibilityRole="button"
-          accessibilityLabel={`${campaign.customer_action_enabled ? campaign.cta_label : t('campaign.viewDetails', 'View Details')}: ${campaign.title}`}
+          accessibilityLabel={`${campaign.customer_action_enabled ? (campaign.cta_label || t('campaign.continueViaTmcel', 'Continue via Tmcel')) : t('campaign.viewDetails', 'View Details')}: ${campaign.title}`}
           onPress={onPressAction}
           style={{
             backgroundColor: Colors.cta_primary_bg,
@@ -102,7 +102,7 @@ export default function CampaignCard({ campaign, onPressAction, onToggleSave }: 
           }}
         >
           <Text style={{ fontSize: ss(12), fontWeight: '700', color: Colors.cta_primary_text }}>
-            {campaign.customer_action_enabled ? campaign.cta_label : t('campaign.viewDetails', 'View Details')}
+            {campaign.customer_action_enabled ? (campaign.cta_label || t('campaign.continueViaTmcel', 'Continue via Tmcel')) : t('campaign.viewDetails', 'View Details')}
           </Text>
         </TouchableOpacity>
       </View>

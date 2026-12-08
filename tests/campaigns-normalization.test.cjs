@@ -84,6 +84,76 @@ test('missing customer identity is not replaced with a fabricated name or balanc
   assert.doesNotMatch(homeNormalizer, /index \+ 1|'Offer'|'General'|normalizeCurrencyAmount\(offer\?\.price\)/);
 });
 
+test('offer normalizers do not invent a category when CVM omits it', () => {
+  const apiSource = fs.readFileSync(path.join(__dirname, '../src/services/apiSlice.ts'), 'utf8');
+  const offerNormalizers = apiSource.slice(
+    apiSource.indexOf('const normalizeOffersData'),
+    apiSource.indexOf('const normalizeBundlesData'),
+  );
+
+  assert.match(offerNormalizers, /category: offer\?\.category/);
+  assert.doesNotMatch(offerNormalizers, /category: offer\?\.category \?\? 'General'/);
+  assert.doesNotMatch(offerNormalizers, /index \+ 1|'Offer'/);
+  assert.match(offerNormalizers, /\.filter\(\(offer: any\) => Boolean\(offer\?\.id\)/);
+});
+
+test('Account does not invent a customer name or loyalty tier', () => {
+  const accountSource = fs.readFileSync(path.join(__dirname, '../src/screens/AccountScreen.tsx'), 'utf8');
+  assert.doesNotMatch(accountSource, /profile\.first_name \|\| 'Tmcel'/);
+  assert.doesNotMatch(accountSource, /profile\.last_name \|\| 'Customer'/);
+  assert.doesNotMatch(accountSource, /loyalty\.current_tier \|\| 'BRONZE'/);
+});
+
+test('campaign cards expose separate accessible details and bookmark controls', () => {
+  const homeSource = fs.readFileSync(path.join(__dirname, '../src/screens/HomeScreen.tsx'), 'utf8');
+  const campaignCards = homeSource.slice(homeSource.indexOf('visibleCampaigns.map'), homeSource.indexOf('Only render the Home marketplace shelf'));
+  assert.match(campaignCards, /accessibilityRole="button"/);
+  assert.match(campaignCards, /accessibilityLabel=\{`\$\{t\('campaign\.viewDetails'[\s\S]*campaign\.title/);
+  assert.doesNotMatch(campaignCards, /event\?\.stopPropagation/);
+});
+
+test('search category controls expose selection and minimum touch size', () => {
+  const homeSource = fs.readFileSync(path.join(__dirname, '../src/screens/HomeScreen.tsx'), 'utf8');
+  const searchCategories = homeSource.slice(homeSource.indexOf('offerCategoryOptions.map', homeSource.indexOf('Search Modal')),
+    homeSource.indexOf('<TextInput', homeSource.indexOf('Search Modal')));
+  assert.match(searchCategories, /accessibilityState=\{\{ selected: activeCategory === cat\.key \}\}/);
+  assert.match(searchCategories, /minHeight: 48/);
+});
+
+test('marketplace offer cards show source validity and explicit eligibility', () => {
+  const marketplaceSource = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
+  const offerCards = marketplaceSource.slice(marketplaceSource.indexOf('filteredOffers.map'), marketplaceSource.indexOf('The public catalogue'));
+  assert.match(offerCards, /product\.validity/);
+  assert.match(offerCards, /product\.customer_eligible/);
+});
+
+test('airtime presets render only prices returned by the bundle API', () => {
+  const modalSource = fs.readFileSync(path.join(__dirname, '../src/components/BuyAirtimeModal.tsx'), 'utf8');
+  const apiSource = fs.readFileSync(path.join(__dirname, '../src/services/apiSlice.ts'), 'utf8');
+  const bundleNormalizer = apiSource.slice(apiSource.indexOf('const normalizeBundlesData'), apiSource.indexOf('const normalizeUsageData'));
+  assert.match(modalSource, /const presets = bundles\s*\.filter/);
+  assert.doesNotMatch(modalSource, /\[20, 50, 100, 200, 500\]/);
+  assert.doesNotMatch(bundleNormalizer, /'Tmcel Bundle'|'bundle-'/);
+});
+
+test('notification and transaction feeds do not synthesize customer records', () => {
+  const apiSource = fs.readFileSync(path.join(__dirname, '../src/services/apiSlice.ts'), 'utf8');
+  const notifications = apiSource.slice(apiSource.indexOf('const normalizeNotificationsData'), apiSource.indexOf('const normalizeEndpointData'));
+  const transactions = apiSource.slice(apiSource.indexOf('const normalizeTransactionsData'), apiSource.indexOf('const normalizeOffersData'));
+  assert.doesNotMatch(notifications, /notif-\$\{|\?\? 'Notification'|new Date\(\)/);
+  assert.match(notifications, /\.filter\(/);
+  assert.doesNotMatch(transactions, /tx-\$\{|\?\? 'Transaction'|new Date\(\)/);
+  assert.match(transactions, /\.filter\(/);
+});
+
+test('USSD action labels use localized UI copy when CVM omits a label', () => {
+  const campaignSource = fs.readFileSync(path.join(__dirname, '../src/services/campaigns.ts'), 'utf8');
+  const i18nSource = fs.readFileSync(path.join(__dirname, '../src/services/i18n.tsx'), 'utf8');
+  assert.doesNotMatch(campaignSource, /safeText\(item\?\.cta_label \?\? customerAction\.label, 'Continue via Tmcel'\)/);
+  assert.match(i18nSource, /continueViaTmcel: 'Continue via Tmcel'/);
+  assert.match(i18nSource, /continueViaTmcel: 'Continuar via Tmcel'/);
+});
+
 test('Marketplace wires campaign bookmarks to persisted local favorite state', () => {
   const marketplaceSource = fs.readFileSync(
     path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'),

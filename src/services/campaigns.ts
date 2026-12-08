@@ -403,7 +403,7 @@ export const normalizeCampaignItem = (item: any, index = 0): CampaignItem => {
     currency: customerCurrency(item),
     validity: customerValidity(item),
     menu_instructions: menuInstructions,
-    cta_label: isCustomerSafeAction ? safeText(item?.cta_label ?? customerAction.label, 'Continue via Tmcel') : 'View Details',
+    cta_label: isCustomerSafeAction ? safeText(item?.cta_label ?? customerAction.label, '') : 'View Details',
     action_type: isCustomerSafeAction ? 'ussd' : 'none',
     action_payload: normalizedActionPayload,
     customer_action_enabled: isCustomerSafeAction,

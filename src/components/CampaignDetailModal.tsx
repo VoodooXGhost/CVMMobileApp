@@ -127,7 +127,7 @@ export default function CampaignDetailModal({ visible, onClose, campaign, onCust
 
             {hasCustomerAction ? (
               <AppButton
-                label={campaign.cta_label || t('campaign.viewDetails', 'View Details')}
+                label={campaign.cta_label || t('campaign.continueViaTmcel', 'Continue via Tmcel')}
                 onPress={() => onCustomerAction?.(campaign)}
               />
             ) : (

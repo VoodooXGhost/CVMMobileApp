@@ -33,16 +33,9 @@ export default function BuyAirtimeModal({ visible, onClose, onSuccess, eMolaBala
   const { data: bundleResponse } = useGetBundlesDataQuery();
 
   const bundles = Array.isArray(bundleResponse?.data?.bundles) ? bundleResponse.data.bundles : [];
-  const presets = bundles.length > 0
-    ? bundles
-        .filter((bundle: any) => Number.isFinite(Number(bundle.amount)) && Number(bundle.amount) > 0)
-        .slice(0, 6)
-    : [20, 50, 100, 200, 500].map((value) => ({
-        id: `preset-${value}`,
-        packageRef: null,
-        title: `${value} MT`,
-        amount: value,
-      }));
+  const presets = bundles
+    .filter((bundle: any) => Number.isFinite(Number(bundle.amount)) && Number(bundle.amount) > 0)
+    .slice(0, 6);
 
   const handlePresetSelect = (bundle: any) => {
     const numericAmount = Number(bundle.amount);

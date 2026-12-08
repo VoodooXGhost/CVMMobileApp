@@ -177,19 +177,29 @@ const normalizeWalletData = (raw: any) => {
 const normalizeTransactionsData = (raw: any) => {
   const source = raw?.data ?? raw ?? {};
   const rawTransactions = source.transactions ?? source.items ?? (Array.isArray(source) ? source : []);
+  const transactions = toArray(rawTransactions).filter((tx: any) => {
+    const id = tx?.id ?? tx?.transactionId ?? tx?.transaction_id;
+    const description = tx?.description ?? tx?.detail ?? tx?.type;
+    const date = tx?.created_at ?? tx?.createdAt ?? tx?.date;
+    const amount = tx?.amount;
+    const parsedAmount = typeof amount === 'number' ? amount : Number(String(amount ?? '').replace(/[^0-9.-]/g, ''));
+    return id !== undefined && id !== null && String(id).trim() !== '' &&
+      typeof description === 'string' && description.trim() !== '' &&
+      date !== undefined && date !== null && !Number.isNaN(new Date(date).getTime()) &&
+      amount !== undefined && amount !== null && String(amount).trim() !== '' && Number.isFinite(parsedAmount);
+  });
+
   return {
-    transactions: toArray(rawTransactions).map((tx: any, index: number) => ({
-      id: String(tx?.id ?? tx?.transactionId ?? tx?.transaction_id ?? `tx-${index + 1}`),
-      description: tx?.description ?? tx?.detail ?? tx?.type ?? 'Transaction',
-      type: tx?.type ?? 'wallet_activity',
+    transactions: transactions.map((tx: any) => ({
+      id: String(tx?.id ?? tx?.transactionId ?? tx?.transaction_id),
+      description: tx?.description ?? tx?.detail ?? tx?.type,
+      type: tx?.type,
       status: tx?.status ?? 'unknown',
       provider: tx?.provider,
       reference: tx?.reference ?? tx?.providerReference ?? tx?.provider_reference,
       mbcReference: tx?.mbcReference ?? tx?.mbc_reference,
-      updatedAirtimeBalance: normalizeCurrencyAmount(
-        tx?.updatedAirtimeBalance ?? tx?.updated_airtime_balance ?? tx?.airtime_balance,
-      ),
-      date: tx?.created_at ?? tx?.createdAt ?? tx?.date ?? new Date().toISOString(),
+      updatedAirtimeBalance: tx?.updatedAirtimeBalance ?? tx?.updated_airtime_balance ?? tx?.airtime_balance,
+      date: tx?.created_at ?? tx?.createdAt ?? tx?.date,
       amount: normalizeCurrencyAmount(tx?.amount),
     })),
   };
@@ -198,13 +208,15 @@ const normalizeTransactionsData = (raw: any) => {
 const normalizeOffersData = (raw: any) => {
   const source = raw?.data ?? raw ?? {};
   const list = source.offers ?? source.trending ?? [];
-  const offers = normalizeCustomerOffers(toArray(list)).map((offer: any, index: number) => ({
-    id: offer?.id ?? `offer-${index + 1}`,
-    title: offer?.title ?? offer?.name ?? 'Offer',
-    price: normalizeCurrencyAmount(offer?.price),
-    category: offer?.category ?? 'General',
-    image_url: offer?.image_url,
-  }));
+  const offers = normalizeCustomerOffers(toArray(list))
+    .filter((offer: any) => Boolean(offer?.id))
+    .map((offer: any) => ({
+      id: offer.id,
+      title: offer?.customer_title ?? offer?.customer_display?.title ?? offer?.title ?? offer?.name,
+      price: normalizeCurrencyAmount(offer?.price),
+      category: offer?.category,
+      image_url: offer?.image_url,
+    }));
 
   const categories = Array.from(
     new Set(offers.map((offer: any) => offer.category).filter(Boolean)),
@@ -216,14 +228,16 @@ const normalizeOffersData = (raw: any) => {
 const normalizeCvmMarketplace = (raw: any) => {
   const source = raw?.data ?? raw ?? {};
   const rawList = source.offers ?? source.trending ?? (Array.isArray(source) ? source : []);
-  const offers = normalizeCustomerOffers(toArray(rawList)).map((offer: any, index: number) => ({
-    ...offer,
-    id: offer?.id ?? index + 1,
-    title: offer?.title ?? offer?.name ?? 'Offer',
-    price: normalizeCurrencyAmount(offer?.price),
-    category: offer?.category ?? 'General',
-    image_url: offer?.image_url,
-  }));
+  const offers = normalizeCustomerOffers(toArray(rawList))
+    .filter((offer: any) => Boolean(offer?.id))
+    .map((offer: any) => ({
+      ...offer,
+      id: offer.id,
+      title: offer?.customer_title ?? offer?.customer_display?.title ?? offer?.title ?? offer?.name,
+      price: normalizeCurrencyAmount(offer?.price),
+      category: offer?.category,
+      image_url: offer?.image_url,
+    }));
 
   const categories = Array.from(
     new Set(offers.map((offer: any) => offer.category).filter(Boolean)),
@@ -240,16 +254,25 @@ const normalizeCvmMarketplace = (raw: any) => {
 const normalizeBundlesData = (raw: any) => {
   const source = raw?.data ?? raw ?? {};
   const rawList = source.bundles ?? source.packages ?? source.packageList ?? (Array.isArray(source) ? source : []);
-  const bundles = toArray(rawList).map((bundle: any, index: number) => ({
-    id: String(bundle?.id ?? bundle?.packageRef ?? bundle?.package_ref ?? bundle?.reference ?? `bundle-${index + 1}`),
-    packageRef: Number(bundle?.packageRef ?? bundle?.package_ref ?? bundle?.reference ?? bundle?.id ?? index + 1),
-    title: bundle?.title ?? bundle?.description ?? bundle?.name ?? 'Tmcel Bundle',
-    description: bundle?.description ?? bundle?.summary ?? bundle?.title ?? bundle?.name ?? 'Tmcel bundle',
-    amount: normalizeCurrencyAmount(bundle?.amount ?? bundle?.price),
-    category: bundle?.category ?? 'Bundle',
-    duration: bundle?.duration ?? bundle?.validity ?? '',
-    payment_methods: Array.isArray(bundle?.payment_methods) ? bundle.payment_methods : ['emola', 'mkesh'],
-  }));
+  const bundles = toArray(rawList)
+    .filter((bundle: any) => {
+      const id = bundle?.id ?? bundle?.packageRef ?? bundle?.package_ref ?? bundle?.reference;
+      const title = bundle?.title ?? bundle?.description ?? bundle?.name;
+      const amount = bundle?.amount ?? bundle?.price;
+      return id !== undefined && id !== null && String(id).trim() !== '' &&
+        typeof title === 'string' && title.trim() !== '' &&
+        amount !== undefined && amount !== null && Number.isFinite(Number(amount)) && Number(amount) > 0;
+    })
+    .map((bundle: any) => ({
+      id: String(bundle?.id ?? bundle?.packageRef ?? bundle?.package_ref ?? bundle?.reference),
+      packageRef: Number(bundle?.packageRef ?? bundle?.package_ref ?? bundle?.reference ?? bundle?.id),
+      title: bundle?.title ?? bundle?.description ?? bundle?.name,
+      description: bundle?.description ?? bundle?.summary ?? bundle?.title ?? bundle?.name,
+      amount: normalizeCurrencyAmount(bundle?.amount ?? bundle?.price),
+      category: bundle?.category,
+      duration: bundle?.duration ?? bundle?.validity,
+      payment_methods: Array.isArray(bundle?.payment_methods) ? bundle.payment_methods : undefined,
+    }));
 
   return {
     bundles,
@@ -263,23 +286,30 @@ const normalizeUsageData = (raw: any) => {
 
 const normalizeNotificationsData = (raw: any) => {
   const source = raw?.data ?? raw ?? {};
-  const notifications = toArray(source.notifications).map((item: any, index: number) => ({
-    id: String(item?.id ?? `notif-${index + 1}`),
-    title: item?.title ?? 'Notification',
-    body: item?.body ?? '',
-    category: item?.category ?? 'campaign',
-    created_at: item?.created_at ?? new Date().toISOString(),
-    deep_link: item?.deep_link,
-    is_read: Boolean(item?.is_read),
-    priority: item?.priority ?? 'normal',
-  }));
+  const notifications = toArray(source.notifications)
+    .filter((item: any) => {
+      const id = item?.id;
+      const content = item?.title ?? item?.body;
+      return id !== undefined && id !== null && String(id).trim() !== '' &&
+        typeof content === 'string' && content.trim() !== '';
+    })
+    .map((item: any) => ({
+      id: String(item.id),
+      title: item?.title ?? item?.body,
+      body: item?.body ?? '',
+      category: item?.category,
+      created_at: item?.created_at,
+      deep_link: item?.deep_link,
+      is_read: item?.is_read,
+      priority: item?.priority,
+    }));
 
   return {
     notifications,
     unread_count:
       Number.isFinite(Number(source.unread_count))
         ? Number(source.unread_count)
-        : notifications.filter((item: any) => !item.is_read).length,
+        : notifications.filter((item: any) => item.is_read === false).length,
     next_cursor: source.next_cursor ?? null,
   };
 };

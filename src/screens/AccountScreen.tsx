@@ -111,16 +111,20 @@ const AccountScreen = () => {
             </View>
           </View>
 
-          <Text style={{ fontSize: ss(22) }} className="font-headline mt-md font-bold text-on-surface">
-            {profile.first_name || 'Tmcel'} {profile.last_name || 'Customer'}
-          </Text>
+          {(profile.first_name || profile.last_name) && (
+            <Text style={{ fontSize: ss(22) }} className="font-headline mt-md font-bold text-on-surface">
+              {[profile.first_name, profile.last_name].filter(Boolean).join(' ')}
+            </Text>
+          )}
           <Text style={{ fontSize: ss(14) }} className="font-body text-on-surface opacity-60 mt-1">{user?.msisdn}</Text>
 
-          <View className="bg-surface-container-high px-4 py-1 rounded-full mt-4 border border-outline-variant">
-            <Text style={{ fontSize: ss(10) }} className="font-label font-black uppercase tracking-wider text-on-surface">
-              {loyalty.current_tier || 'BRONZE'} MEMBER
-            </Text>
-          </View>
+          {loyalty.current_tier && (
+            <View className="bg-surface-container-high px-4 py-1 rounded-full mt-4 border border-outline-variant">
+              <Text style={{ fontSize: ss(10) }} className="font-label font-black uppercase tracking-wider text-on-surface">
+                {loyalty.current_tier} MEMBER
+              </Text>
+            </View>
+          )}
         </MotiView>
 
         {/* 30-day insights */}

@@ -582,18 +582,16 @@ const HomeScreen = () => {
                   transition={{ type: 'spring', damping: 15, delay: index * 60 }}
                   className="bg-surface-container-lowest rounded-xl mb-md shadow-sm overflow-hidden"
                 >
-                  <TouchableOpacity
-                    className="p-md"
-                    activeOpacity={0.85}
-                    onPress={() => openCampaignDetails(campaign)}
-                  >
+                  <View className="p-md">
                     <View className="flex-row justify-between items-start mb-sm">
                       <View className="flex-row items-center gap-2 flex-1 pr-sm">
-                        <View className="bg-primary-container rounded-full px-2.5 py-1">
-                          <Text style={{ fontSize: ss(9) }} className="font-caption text-on-primary-fixed font-black uppercase">
-                            {translateCampaignCategory(campaign.category, t)}
-                          </Text>
-                        </View>
+                        {campaign.category ? (
+                          <View className="bg-primary-container rounded-full px-2.5 py-1">
+                            <Text style={{ fontSize: ss(9) }} className="font-caption text-on-primary-fixed font-black uppercase">
+                              {translateCampaignCategory(campaign.category, t)}
+                            </Text>
+                          </View>
+                        ) : null}
                         <Text style={{ fontSize: ss(10) }} className="font-caption text-on-surface-variant uppercase font-bold">
                           {campaign.customer_action_enabled ? t('home.campaignOffer', 'Offer') : t('home.campaignInfo', 'Info')}
                         </Text>
@@ -604,10 +602,7 @@ const HomeScreen = () => {
                         accessibilityState={{ selected: isSaved }}
                         style={{ width: 48, height: 48 }}
                         className="rounded-full items-center justify-center bg-surface-container-high active:scale-95"
-                        onPress={(event) => {
-                          event?.stopPropagation?.();
-                          toggleCampaignFavorite(campaign);
-                        }}
+                        onPress={() => toggleCampaignFavorite(campaign)}
                       >
                         <Star
                           size={rs(15)}
@@ -616,42 +611,50 @@ const HomeScreen = () => {
                         />
                       </TouchableOpacity>
                     </View>
-                    <Text style={{ fontSize: ss(18) }} className="font-title font-bold text-on-surface">{campaign.title}</Text>
-                    {campaign.summary ? (
-                      <Text style={{ fontSize: ss(14) }} className="font-body text-on-surface-variant mt-1 leading-[20px]">
-                        {campaign.summary}
-                      </Text>
-                    ) : null}
-                    <Text style={{ fontSize: ss(12) }} className="font-label text-on-surface-variant opacity-70 mt-2">
-                      {campaign.customer_eligible === true
-                        ? t('campaign.eligibleForYou', 'Available to you.')
-                        : campaign.customer_eligible === false
-                          ? t('campaign.notAvailable', 'Not currently available.')
-                          : t('campaign.eligibilityMayApply', 'Eligibility may apply.')}
-                    </Text>
-                    {campaign.benefit ? (
-                      <Text style={{ fontSize: ss(12) }} className="font-label mt-2 text-primary font-semibold">
-                        {campaign.benefit}
-                      </Text>
-                    ) : null}
-                    {campaign.expiry ? (
-                      <Text style={{ fontSize: ss(11) }} className="font-label mt-1 text-on-surface-variant opacity-60">
-                        {t('home.campaignExpiry', 'Expires {date}').replace('{date}', formatCampaignExpiry(campaign.expiry, language))}
-                      </Text>
-                    ) : null}
-                    <View className="mt-md flex-row justify-between items-center gap-sm">
-                      <Text style={{ fontSize: ss(12) }} className="font-label text-on-surface-variant font-bold">
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t('campaign.viewDetails', 'View Details')}: ${campaign.title}`}
+                      style={{ minHeight: 48 }}
+                      activeOpacity={0.85}
+                      onPress={() => openCampaignDetails(campaign)}
+                    >
+                      <Text style={{ fontSize: ss(18) }} className="font-title font-bold text-on-surface">{campaign.title}</Text>
+                      {campaign.summary ? (
+                        <Text style={{ fontSize: ss(14) }} className="font-body text-on-surface-variant mt-1 leading-[20px]">
+                          {campaign.summary}
+                        </Text>
+                      ) : null}
+                      <Text style={{ fontSize: ss(12) }} className="font-label text-on-surface-variant opacity-70 mt-2">
                         {campaign.customer_eligible === true
-                          ? t('home.campaignEligible', 'Eligible')
+                          ? t('campaign.eligibleForYou', 'Available to you.')
                           : campaign.customer_eligible === false
-                            ? t('home.campaignNotEligible', 'Not eligible')
-                            : t('home.campaignEligibilityVaries', 'Eligibility varies')}
+                            ? t('campaign.notAvailable', 'Not currently available.')
+                            : t('campaign.eligibilityMayApply', 'Eligibility may apply.')}
                       </Text>
-                      <Text style={{ fontSize: ss(12) }} className="font-label text-primary font-black uppercase">
-                        {campaign.customer_action_enabled ? campaign.cta_label : t('campaign.viewDetails', 'View Details')}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
+                      {campaign.benefit ? (
+                        <Text style={{ fontSize: ss(12) }} className="font-label mt-2 text-primary font-semibold">
+                          {campaign.benefit}
+                        </Text>
+                      ) : null}
+                      {campaign.expiry ? (
+                        <Text style={{ fontSize: ss(11) }} className="font-label mt-1 text-on-surface-variant opacity-60">
+                          {t('home.campaignExpiry', 'Expires {date}').replace('{date}', formatCampaignExpiry(campaign.expiry, language))}
+                        </Text>
+                      ) : null}
+                      <View className="mt-md flex-row justify-between items-center gap-sm">
+                        <Text style={{ fontSize: ss(12) }} className="font-label text-on-surface-variant font-bold">
+                          {campaign.customer_eligible === true
+                            ? t('home.campaignEligible', 'Eligible')
+                            : campaign.customer_eligible === false
+                              ? t('home.campaignNotEligible', 'Not eligible')
+                              : t('home.campaignEligibilityVaries', 'Eligibility varies')}
+                        </Text>
+                        <Text style={{ fontSize: ss(12) }} className="font-label text-primary font-black uppercase">
+                          {campaign.customer_action_enabled ? (campaign.cta_label || t('campaign.continueViaTmcel', 'Continue via Tmcel')) : t('campaign.viewDetails', 'View Details')}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  </View>
                 </MotiView>
               );
             })
@@ -748,6 +751,10 @@ const HomeScreen = () => {
               {offerCategoryOptions.map((cat: { key: string; label: string }) => (
                 <TouchableOpacity
                   key={`search-${cat.key}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={cat.label}
+                  accessibilityState={{ selected: activeCategory === cat.key }}
+                  style={{ minHeight: 48, justifyContent: 'center' }}
                   className={`px-4 py-2 rounded-full bg-surface-container-high mr-2 opacity-60 ${
                     activeCategory === cat.key ? 'bg-primary-container opacity-100' : ''
                   }`}

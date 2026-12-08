@@ -278,16 +278,30 @@ const MarketplaceScreen = () => {
                     <Text style={{ fontSize: ss(14) }} className="font-display font-black text-on-surface mb-md">
                       {formatOfferPrice(product.price, product.currency, language)}
                     </Text>
-                    
+                    {product.validity ? (
+                      <Text style={{ fontSize: ss(11) }} className="font-body text-on-surface-variant mb-sm">
+                        {t('campaign.validity', 'Validity')}: {product.validity}
+                      </Text>
+                    ) : null}
+                    {product.customer_eligible === true ? (
+                      <Text style={{ fontSize: ss(11) }} className="font-body text-on-surface-variant mb-sm">
+                        {t('campaign.eligibleForYou', 'Available to you.')}
+                      </Text>
+                    ) : product.customer_eligible === false ? (
+                      <Text style={{ fontSize: ss(11) }} className="font-body text-on-surface-variant mb-sm">
+                        {t('campaign.notAvailable', 'Not currently available.')}
+                      </Text>
+                    ) : null}
+
                     <TouchableOpacity
                       accessibilityRole="button"
-                      accessibilityLabel={`${product.customer_action_enabled ? product.cta_label : t('campaign.viewDetails', 'View Details')}: ${product.title}`}
+                      accessibilityLabel={`${product.customer_action_enabled ? (product.cta_label || t('campaign.continueViaTmcel', 'Continue via Tmcel')) : t('campaign.viewDetails', 'View Details')}: ${product.title}`}
                       style={{ minHeight: 48 }}
                       onPress={() => handleViewOffer(product)}
                       className="bg-primary rounded-lg justify-center items-center active:bg-primary-container"
                     >
                       <Text style={{ fontSize: ss(12) }} className="font-black text-white">
-                          {product.customer_action_enabled ? product.cta_label : t('campaign.viewDetails', 'View Details')}
+                          {product.customer_action_enabled ? (product.cta_label || t('campaign.continueViaTmcel', 'Continue via Tmcel')) : t('campaign.viewDetails', 'View Details')}
                       </Text>
                     </TouchableOpacity>
                   </View>
@@ -351,7 +365,7 @@ const MarketplaceScreen = () => {
                     </Text>
                     <Text style={{ fontSize: ss(11) }} className="mt-xs font-label font-bold text-primary">
                       {product.customer_action_enabled
-                        ? product.cta_label
+                        ? (product.cta_label || t('campaign.continueViaTmcel', 'Continue via Tmcel'))
                         : t('campaign.viewDetails', 'View Details')}
                     </Text>
                   </View>
