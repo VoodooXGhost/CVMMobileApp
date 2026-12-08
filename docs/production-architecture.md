@@ -403,3 +403,20 @@
   verification only. The production package route still returns 404 anonymously,
   campaigns/offers require authentication, no approved UAT session is available,
   and Play signing/release gates remain unresolved.
+
+## CVM-Provided Customer Localizations (8 December 2026)
+
+- The mobile normalizer now selects a complete `en` or `pt-MZ` block from the
+  CVM-provided `localizations` map, with fallback only to a complete declared
+  `default_locale` block. It never translates or combines partial fields, and
+  localization cannot change canonical price, currency, eligibility, action
+  type, or USSD target. Offer restrictions and approved action instructions are
+  included where supplied.
+- Matching CVM source contract was pushed as `39a6a2f`; its serializer and
+  campaign/offer projection tests require complete approved `en` and `pt-MZ`
+  blocks and fail closed on partial/unsupported content. No translation text or
+  live records were added. Tmcel must still provide and approve actual localized
+  campaign/offer copy before those records can appear in the feed.
+- Mobile source commit `1fa7511` passed the GitHub Actions `mobile-app-ci` run
+  and local TypeScript/123-test checks. This does not verify an authenticated
+  deployed feed, customer journey, or Play-distributed artifact.
