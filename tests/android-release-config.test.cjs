@@ -6,6 +6,8 @@ const test = require('node:test');
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, '../app.json'), 'utf8')).expo;
 
 test('Android release excludes unused elevated and external-storage permissions', () => {
+  assert.equal(config.version, '1.0.1');
+  assert.equal(config.android.versionCode, 9);
   const blocked = new Set(config.android.blockedPermissions);
   for (const permission of [
     'android.permission.READ_EXTERNAL_STORAGE',

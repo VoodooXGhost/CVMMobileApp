@@ -1,5 +1,6 @@
 import React from 'react';
 import { platformStorage } from './storage';
+import { resolveAppLanguage } from './languagePreference';
 
 export type AppLanguage = 'en' | 'pt';
 
@@ -26,7 +27,7 @@ const translations = {
       retry: 'Retry',
     },
     home: {
-      greetingPrefix: 'Ola',
+      greetingPrefix: 'Hello',
       dayAtGlance: 'Your day at a glance',
       myBalances: 'MY BALANCES',
       balanceLoading: 'Loading balance...',
@@ -83,6 +84,7 @@ const translations = {
       campaignExpiry: 'Expires {date}',
       campaignDetailsTitle: 'Campaign / Offer Details',
       campaignEmpty: 'No campaigns available right now.',
+      campaignSavedEmpty: 'You have not saved any campaigns yet.',
       campaignLoadError: 'Campaigns could not be loaded. Check your connection and try again.',
       offersLoadError: 'Offers could not be loaded. Check your connection and try again.',
       retryCampaigns: 'Retry campaigns',
@@ -161,7 +163,9 @@ const translations = {
     },
     marketplace: {
       title: 'Marketplace',
-      subtitle: 'Exclusive Tmcel deals tailored for you.',
+      subtitle: 'Explore Tmcel campaigns, account offers and public packages.',
+      categoryEmpty: 'No items are available in this category right now.',
+      viewAllCategories: 'View all categories',
       loadError: 'Error loading marketplace. Please try again.',
       emptyTitle: 'No active offers right now',
       emptyBody: 'New customer offers and running campaigns from Tmcel will appear here.',
@@ -393,7 +397,7 @@ const translations = {
       done: 'Concluir',
     },
     home: {
-      greetingPrefix: 'Ola',
+      greetingPrefix: 'Olá',
       dayAtGlance: 'O seu dia em resumo',
       myBalances: 'MEUS SALDOS',
       balanceLoading: 'A carregar saldo...',
@@ -450,6 +454,7 @@ const translations = {
       campaignExpiry: 'Expira em {date}',
       campaignDetailsTitle: 'Detalhes da Campanha / Oferta',
       campaignEmpty: 'Nao existem campanhas disponiveis neste momento.',
+      campaignSavedEmpty: 'Ainda nao guardou nenhuma campanha.',
       campaignLoadError: 'Nao foi possivel carregar as campanhas. Verifique a ligacao e tente novamente.',
       offersLoadError: 'Nao foi possivel carregar as ofertas. Verifique a ligacao e tente novamente.',
       retryCampaigns: 'Tentar campanhas novamente',
@@ -528,7 +533,9 @@ const translations = {
     },
     marketplace: {
       title: 'Mercado',
-      subtitle: 'Ofertas exclusivas da Tmcel para si.',
+      categoryEmpty: 'Não há itens disponíveis nesta categoria neste momento.',
+      viewAllCategories: 'Ver todas as categorias',
+      subtitle: 'Explore campanhas, ofertas da sua conta e pacotes públicos da Tmcel.',
       loadError: 'Erro ao carregar mercado. Tente novamente.',
       emptyTitle: 'Nao ha ofertas ativas neste momento',
       emptyBody: 'As novas ofertas para clientes e campanhas em curso da Tmcel aparecerao aqui.',
@@ -758,16 +765,14 @@ interface I18nContextType {
 const I18nContext = React.createContext<I18nContextType | undefined>(undefined);
 
 export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [language, setLanguageState] = React.useState<AppLanguage>('en');
+  const [language, setLanguageState] = React.useState<AppLanguage>('pt');
   const [isLoading, setIsLoading] = React.useState(true);
 
   React.useEffect(() => {
     const loadLanguage = async () => {
       try {
         const stored = await platformStorage.getItemAsync(LANGUAGE_KEY);
-        if (stored === 'en' || stored === 'pt') {
-          setLanguageState(stored);
-        }
+        setLanguageState(resolveAppLanguage(stored));
       } finally {
         setIsLoading(false);
       }

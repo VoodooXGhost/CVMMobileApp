@@ -279,6 +279,16 @@ export const getMarketplaceFeedStates = ({
   offers: getCampaignFeedState({ isFetching: offersAreFetching, isError: offersHaveError, itemCount: offerCount }),
 });
 
+/** Avoid claiming there are no matches while any live feed is still loading or failing. */
+export const shouldShowMarketplaceCategoryEmpty = (
+  activeCategory: string,
+  filteredCounts: number[],
+  feedStates: Array<'loading' | 'error' | 'empty' | 'ready'>,
+): boolean =>
+  activeCategory !== 'all' &&
+  filteredCounts.every((count) => count === 0) &&
+  feedStates.every((state) => state === 'empty' || state === 'ready');
+
 const normalizeEligibility = (item: any): boolean | null => {
   const eligibilityPayload = safeObject(item?.eligibility);
   const eligibility = safeText(

@@ -387,7 +387,9 @@ const HomeScreen = () => {
           className="mb-lg"
         >
           <Text style={{ fontSize: ss(16) }} className="font-body text-on-surface-variant opacity-60 leading-[26px]">
-            {t('home.greetingPrefix', 'Ola')}, {profile?.first_name || t('common.customer', 'Customer')}
+            {profile?.first_name
+              ? `${t('home.greetingPrefix', 'Olá')}, ${profile.first_name}`
+              : t('home.greetingPrefix', 'Olá')}
           </Text>
           <Text style={{ fontSize: ss(24) }} className="font-headline mt-1 font-bold">
             {t('home.dayAtGlance', 'Your day at a glance')}
@@ -558,7 +560,9 @@ const HomeScreen = () => {
           ) : campaignFeedState === 'empty' ? (
             <View className="bg-surface-container-lowest rounded-xl p-md mb-md shadow-sm items-center justify-center">
               <Text style={{ fontSize: ss(14) }} className="font-body text-on-surface">
-                {t('home.campaignEmpty', 'No campaigns available right now.')}
+                {campaignFilter === 'saved'
+                  ? t('home.campaignSavedEmpty', 'You have not saved any campaigns yet.')
+                  : t('home.campaignEmpty', 'No campaigns available right now.')}
               </Text>
             </View>
           ) : (

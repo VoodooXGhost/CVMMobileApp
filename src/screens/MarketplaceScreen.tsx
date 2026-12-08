@@ -19,6 +19,7 @@ import {
   getNormalizedCampaignItems,
   resolveCustomerMarketplaceOffers,
   filterCustomerItemsByCategory,
+  shouldShowMarketplaceCategoryEmpty,
   translateCampaignCategory,
   normalizeOfferAsCampaignItem,
   unwrapMarketplacePayload,
@@ -137,7 +138,7 @@ const MarketplaceScreen = () => {
         </View>
         <Text style={{ fontSize: ss(24) }} className="font-headline font-bold text-on-surface">{t('marketplace.title', 'Marketplace')}</Text>
         <Text style={{ fontSize: ss(14) }} className="font-body text-on-surface-variant mb-lg opacity-70">
-          {t('marketplace.subtitle', 'Exclusive Tmcel deals and promotions tailored for you.')}
+          {t('marketplace.subtitle', 'Explore Tmcel campaigns, account offers and public packages.')}
         </Text>
 
         {/* Categories come only from the live, customer-safe CVM feed. */}
@@ -174,7 +175,7 @@ const MarketplaceScreen = () => {
         )}
 
         {/* Campaigns Feed Section (from CVM) */}
-        {(feedStates.campaigns !== 'empty' || filteredCampaigns.length > 0) && (
+        {(feedStates.campaigns === 'error' || feedStates.campaigns === 'loading' || filteredCampaigns.length > 0) && (
           <View className="mb-lg">
             <Text style={{ fontSize: ss(18) }} className="font-title font-bold text-on-surface mb-md">
               {t('marketplace.campaigns', 'Campaigns & Deals')}
@@ -218,7 +219,7 @@ const MarketplaceScreen = () => {
         )}
 
         {/* Featured/Shop Offers Section */}
-        {(feedStates.offers !== 'empty' || filteredOffers.length > 0) && (
+        {(feedStates.offers === 'error' || feedStates.offers === 'loading' || filteredOffers.length > 0) && (
           <View>
             <Text style={{ fontSize: ss(18) }} className="font-title font-bold text-on-surface mb-md">
               {t('marketplace.featuredOffers', 'Featured Offers')}
@@ -297,7 +298,7 @@ const MarketplaceScreen = () => {
         )}
 
         {/* The public catalogue is a separate CVM feed from targeted campaigns and offers. */}
-        {(packageFeedState !== 'empty' || filteredPackages.length > 0) && (
+        {(packageFeedState === 'error' || packageFeedState === 'loading' || filteredPackages.length > 0) && (
           <View className="mb-lg">
             <Text style={{ fontSize: ss(18) }} className="font-title font-bold text-on-surface mb-md">
               {t('marketplace.storePackages', 'Packages')}
@@ -360,7 +361,7 @@ const MarketplaceScreen = () => {
           </View>
         )}
 
-        {feedStates.campaigns === 'empty' && feedStates.offers === 'empty' && packageFeedState === 'empty' && (
+        {activeCategory === 'all' && feedStates.campaigns === 'empty' && feedStates.offers === 'empty' && packageFeedState === 'empty' && (
           <View className="items-center rounded-2xl border border-outline-variant bg-surface-container-lowest px-lg py-xl">
             <Text style={{ fontSize: ss(16) }} className="font-title font-bold text-on-surface text-center">
               {t('marketplace.emptyTitle', 'No active offers right now')}
@@ -371,6 +372,29 @@ const MarketplaceScreen = () => {
             <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('common.refresh', 'Refresh feeds')} style={{ minHeight: 48, justifyContent: 'center' }} onPress={refreshFeeds} className="mt-md rounded-full bg-primary px-lg">
               <Text style={{ fontSize: ss(12) }} className="font-label font-bold text-white">
                 {t('common.refresh', 'Refresh')}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {shouldShowMarketplaceCategoryEmpty(
+          activeCategory,
+          [filteredCampaigns.length, filteredOffers.length, filteredPackages.length],
+          [feedStates.campaigns, feedStates.offers, packageFeedState],
+        ) && (
+          <View className="items-center rounded-2xl border border-outline-variant bg-surface-container-lowest px-lg py-lg">
+            <Text style={{ fontSize: ss(14) }} className="font-body text-on-surface-variant text-center">
+              {t('marketplace.categoryEmpty', 'No items are available in this category right now.')}
+            </Text>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={t('marketplace.viewAllCategories', 'View all categories')}
+              style={{ minHeight: 48, justifyContent: 'center' }}
+              onPress={() => setActiveCategory('all')}
+              className="mt-sm rounded-full bg-primary px-lg"
+            >
+              <Text style={{ fontSize: ss(12) }} className="font-label font-bold text-white">
+                {t('marketplace.viewAllCategories', 'View all categories')}
               </Text>
             </TouchableOpacity>
           </View>

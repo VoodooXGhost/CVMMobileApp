@@ -78,14 +78,8 @@ const normalizeHomeData = (raw: any) => {
   const legacyYelloBucks = source.yelloBucks ?? {};
   const loyaltySource = normalizeLoyaltyPayload(source.loyalty ?? {}, legacyYelloBucks);
 
-  const offers = normalizeCustomerOffers(toArray(source.offers)).map((offer: any, index: number) => ({
-    ...offer,
-    id: offer?.id ?? index + 1,
-    title: offer?.title ?? 'Offer',
-    category: offer?.category ?? offer?.tag ?? 'General',
-    price: normalizeCurrencyAmount(offer?.price),
-    image_url: offer?.image_url,
-  }));
+  // Keep only CVM-approved offer records; never invent IDs, titles, categories, or prices.
+  const offers = normalizeCustomerOffers(toArray(source.offers));
 
   const categories = Array.from(
     new Set(offers.map((offer: any) => offer.category).filter(Boolean)),
@@ -93,11 +87,11 @@ const normalizeHomeData = (raw: any) => {
 
   const normalizedProfile = {
     ...profile,
-    first_name: profile.first_name ?? profile.firstName ?? 'Customer',
+    first_name: profile.first_name ?? profile.firstName ?? null,
     last_name: profile.last_name ?? profile.lastName ?? '',
     balances: {
-      airtime: profile?.balances?.airtime ?? legacyBalances?.airtime ?? '0.00',
-      data: profile?.balances?.data ?? legacyBalances?.data ?? '0GB',
+      airtime: profile?.balances?.airtime ?? legacyBalances?.airtime ?? null,
+      data: profile?.balances?.data ?? legacyBalances?.data ?? null,
     },
   };
 

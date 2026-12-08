@@ -40,6 +40,7 @@ const {
   shouldShowMarketplacePicks,
   getCampaignFeedState,
   getMarketplaceFeedStates,
+  shouldShowMarketplaceCategoryEmpty,
   CUSTOMER_CAMPAIGNS_FEED_PATHS,
   CUSTOMER_OFFERS_FEED_PATHS,
   STORE_PACKAGE_CATALOG_PATHS,
@@ -52,6 +53,36 @@ const {
   getNormalizedCampaignItems,
   performCampaignUssdHandoff,
 } = campaignModule.exports;
+
+test('category filter shows no-results only after every live feed has resolved', () => {
+  assert.equal(shouldShowMarketplaceCategoryEmpty('all', [0, 0, 0], ['empty', 'empty', 'empty']), false);
+  assert.equal(shouldShowMarketplaceCategoryEmpty('data', [0, 0, 0], ['empty', 'ready', 'empty']), true);
+  assert.equal(shouldShowMarketplaceCategoryEmpty('data', [1, 0, 0], ['ready', 'empty', 'empty']), false);
+  assert.equal(shouldShowMarketplaceCategoryEmpty('data', [0, 0, 0], ['loading', 'ready', 'empty']), false);
+  assert.equal(shouldShowMarketplaceCategoryEmpty('data', [0, 0, 0], ['error', 'ready', 'empty']), false);
+});
+
+test('Marketplace hides sections excluded by a category filter and offers a view-all recovery', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
+  assert.match(source, /categoryEmpty/);
+  assert.match(source, /onPress=\{\(\) => setActiveCategory\('all'\)\}/);
+  assert.match(source, /filteredPackages\.length > 0/);
+});
+
+test('Home distinguishes an empty saved-campaign filter from an empty live feed', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../src/screens/HomeScreen.tsx'), 'utf8');
+  assert.match(source, /campaignFilter === 'saved'[\s\S]*campaignSavedEmpty/);
+});
+
+test('missing customer identity is not replaced with a fabricated name or balance', () => {
+  const apiSource = fs.readFileSync(path.join(__dirname, '../src/services/apiSlice.ts'), 'utf8');
+  assert.match(apiSource, /first_name: profile\.first_name \?\? profile\.firstName \?\? null/);
+  assert.match(apiSource, /airtime: profile\?\.balances\?\.airtime \?\? legacyBalances\?\.airtime \?\? null/);
+  assert.doesNotMatch(apiSource, /first_name: profile\.first_name \?\? profile\.firstName \?\? 'Customer'/);
+  const homeNormalizer = apiSource.slice(apiSource.indexOf('const normalizeHomeData'), apiSource.indexOf('const normalizeGamesData'));
+  assert.match(homeNormalizer, /normalizeCustomerOffers\(toArray\(source\.offers\)\)/);
+  assert.doesNotMatch(homeNormalizer, /index \+ 1|'Offer'|'General'|normalizeCurrencyAmount\(offer\?\.price\)/);
+});
 
 test('Marketplace wires campaign bookmarks to persisted local favorite state', () => {
   const marketplaceSource = fs.readFileSync(
