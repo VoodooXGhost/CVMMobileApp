@@ -36,6 +36,7 @@ const {
   normalizeOfferAsCampaignItem,
   normalizeCustomerOffers,
   normalizeCustomerBundleCatalog,
+  normalizeInformationOnlyServices,
   normalizeCustomerOfferForDisplay,
   shouldShowMarketplacePicks,
   getCampaignFeedState,
@@ -328,6 +329,64 @@ test('Store packages without stable identifiers are hidden and activation is nev
   assert.deepEqual(packages.map(({ id }) => id), ['9']);
   assert.equal(packages[0].customer_action_enabled, false);
   assert.equal(packages[0].action_type, 'none');
+});
+
+test('information-only service normalization is separate and rejects any enabled action', () => {
+  const payload = {
+    data: {
+      services: [
+        {
+          id: 'tmcel:tomala:credit-transfer', category: 'credit_transfer', status: 'information_only', title: 'Tomalá',
+          summary: 'Share available credit with another customer.', amount_currency: 'MZN', visible_to_mobile: true,
+          limits: { minimum_per_transfer: 1, maximum_per_transfer: 100, maximum_per_day: 500, maximum_per_month: 1500 },
+          channel_instructions: [
+            { channel: 'USSD', instruction: 'Dial *123# and choose Tomalá.' },
+            { channel: 'SMS', instruction: 'Send SMS: 333 <recipient number> <credit amount> to 082.' },
+          ],
+          debit_note: 'Transfers are deducted from the sender’s main credit.',
+          actions: { purchase: false, transfer: false, sms: false, ussd: false },
+          price: 1,
+        },
+        {
+          id: 'tmcel:unsafe', category: 'credit_transfer', status: 'information_only', title: 'Unsafe action', summary: 'Must not show.',
+          visible_to_mobile: true, amount_currency: 'MZN', limits: { minimum_per_transfer: 1, maximum_per_transfer: 100, maximum_per_day: 500, maximum_per_month: 1500 },
+          channel_instructions: [
+            { channel: 'USSD', instruction: 'Instructions' },
+            { channel: 'SMS', instruction: 'Instructions' },
+          ], debit_note: 'Note',
+          actions: { purchase: true, transfer: false, sms: false, ussd: false },
+        },
+      ],
+    },
+  };
+  const services = normalizeInformationOnlyServices(payload);
+  assert.equal(services.length, 1);
+  assert.equal(services[0].title, 'Tomalá');
+  assert.equal(services[0].id, 'tmcel:tomala:credit-transfer');
+  assert.deepEqual(services[0].limits, { per_transfer_min: 1, per_transfer_max: 100, daily_max: 500, monthly_max: 1500 });
+  assert.deepEqual(services[0].actions, { purchase: false, transfer: false, sms: false, ussd: false });
+  assert.equal(services[0].channel_instructions.ussd, 'Dial *123# and choose Tomalá.');
+  assert.equal(services[0].channel_instructions.sms, 'Send SMS: 333 <recipient number> <credit amount> to 082.');
+  assert.equal('price' in services[0], false);
+  assert.equal('customer_action_enabled' in services[0], false);
+  assert.deepEqual(normalizeCustomerBundleCatalog(payload), []);
+  assert.deepEqual(normalizeInformationOnlyServices({ services: [{ ...payload.data.services[0], status: 'active' }] }), []);
+  assert.deepEqual(normalizeInformationOnlyServices({ services: [{ ...payload.data.services[0], visible_to_mobile: false }] }), []);
+  assert.deepEqual(normalizeInformationOnlyServices({ services: [{ ...payload.data.services[0], actions: {} }] }), []);
+  assert.deepEqual(normalizeInformationOnlyServices({ services: [{ ...payload.data.services[0], actions: { ...payload.data.services[0].actions, activate: false } }] }), []);
+});
+
+test('Marketplace renders information-only service text without action controls and handles its feed states', () => {
+  const screen = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
+  assert.match(screen, /packageCatalogPayload\?\.services/);
+  assert.match(screen, /servicesFeedState === 'loading'/);
+  assert.match(screen, /servicesFeedState === 'error'/);
+  assert.match(screen, /servicesFeedState === 'empty'/);
+  assert.match(screen, /service\.channel_instructions\.ussd/);
+  assert.match(screen, /service\.channel_instructions\.sms/);
+  assert.match(screen, /service\.debit_note/);
+  assert.doesNotMatch(screen, /Linking\.openURL\(.*service|handleCampaignCustomerAction\(.*service|onPress=.*service\.channel_instructions/);
+  assert.match(screen, /t\('marketplace\.informationOnly'/);
 });
 
 test('Store package feed is separate from campaign and offer feeds', () => {

@@ -57,6 +57,7 @@ const MarketplaceScreen = () => {
   const safeCampaigns: CampaignItem[] = getNormalizedCampaignItems(campaignPayload, Boolean(campaignsHaveError));
   // The API slice returns the sanitized catalogue; do not normalize twice and drop stable package refs.
   const safePackages = packagesHaveError ? [] : Array.isArray(packageCatalogPayload?.packages) ? packageCatalogPayload.packages : [];
+  const safeServices = packagesHaveError ? [] : Array.isArray(packageCatalogPayload?.services) ? packageCatalogPayload.services : [];
   const packageFeedState = getCampaignFeedState({
     isFetching: packagesAreFetching || packagesAreLoading,
     isError: Boolean(packagesHaveError),
@@ -74,6 +75,7 @@ const MarketplaceScreen = () => {
     ...safeOffers.map((offer) => offer.category),
     ...safeCampaigns.map((campaign) => campaign.category),
     ...safePackages.map((product) => product.category),
+    ...safeServices.map((service: any) => service.category),
   ].filter(Boolean)));
   const categoryOptions = [
     { key: 'all', label: allCategoryLabel },
@@ -131,6 +133,12 @@ const MarketplaceScreen = () => {
   const filteredOffers = filterCustomerItemsByCategory(safeOffers, activeCategory);
   const filteredCampaigns = filterCustomerItemsByCategory(safeCampaigns, activeCategory);
   const filteredPackages = filterCustomerItemsByCategory(safePackages, activeCategory);
+  const filteredServices = filterCustomerItemsByCategory(safeServices, activeCategory);
+  const servicesFeedState = getCampaignFeedState({
+    isFetching: packagesAreFetching || packagesAreLoading,
+    isError: Boolean(packagesHaveError),
+    itemCount: safeServices.length,
+  });
 
   return (
     <SafeAreaView className="flex-1 bg-surface">
@@ -396,7 +404,80 @@ const MarketplaceScreen = () => {
           </View>
         )}
 
-        {activeCategory === 'all' && feedStates.campaigns === 'empty' && feedStates.offers === 'empty' && packageFeedState === 'empty' && (
+        {(servicesFeedState === 'error' || servicesFeedState === 'loading' || servicesFeedState === 'empty' || filteredServices.length > 0) && (
+          <View className="mb-lg">
+            <Text style={{ fontSize: ss(18) }} className="font-title font-bold text-on-surface mb-md">
+              {t('marketplace.informationServices', 'Helpful Tmcel services')}
+            </Text>
+            {servicesFeedState === 'error' ? (
+              <View accessibilityRole="alert" className="rounded-xl border border-outline-variant bg-surface-container-lowest p-md">
+                <Text className="font-body text-[14px] text-on-surface text-center">
+                  {t('marketplace.servicesLoadError', 'Service information could not be loaded. Check your connection and try again.')}
+                </Text>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('common.retry', 'Retry')} style={{ minHeight: 48, justifyContent: 'center' }} onPress={() => void refetchPackages()} className="mt-sm self-center rounded-full bg-primary px-lg">
+                  <Text className="font-label font-bold text-white">{t('common.retry', 'Retry')}</Text>
+                </TouchableOpacity>
+              </View>
+            ) : servicesFeedState === 'loading' ? (
+              <View accessibilityRole="progressbar" className="items-center rounded-xl bg-surface-container-lowest p-lg">
+                <ActivityIndicator size="small" color="#111316" />
+                <Text className="mt-sm font-body text-on-surface-variant">{t('marketplace.servicesLoading', 'Loading service information...')}</Text>
+              </View>
+            ) : servicesFeedState === 'empty' ? (
+              <View className="rounded-xl border border-outline-variant bg-surface-container-lowest p-md">
+                <Text className="font-body text-[14px] text-on-surface-variant text-center">
+                  {t('marketplace.servicesEmpty', 'No additional service information is available right now.')}
+                </Text>
+              </View>
+            ) : filteredServices.map((service: any, index: number) => (
+              <MotiView
+                key={service.id || `${service.category}:${service.title}:${index}`}
+                from={{ opacity: 0, translateY: 8 }}
+                animate={{ opacity: 1, translateY: 0 }}
+                transition={{ type: 'timing', duration: 220, delay: index * 35 }}
+                accessibilityRole="summary"
+                className="mb-sm rounded-2xl border border-outline-variant bg-surface-container-lowest p-md"
+              >
+                <View className="mb-sm flex-row items-start justify-between">
+                  <Text style={{ fontSize: ss(16) }} className="mr-sm flex-1 font-title font-bold text-on-surface">
+                    {service.title}
+                  </Text>
+                  <Text style={{ fontSize: ss(10) }} className="rounded-full bg-primary-container px-sm py-xs font-label font-bold text-on-surface">
+                    {t('marketplace.informationOnly', 'Information only')}
+                  </Text>
+                </View>
+                <Text className="mb-md font-body text-[13px] leading-5 text-on-surface-variant">{service.summary}</Text>
+                <Text className="mb-xs font-label text-[12px] font-bold text-on-surface">{t('marketplace.serviceLimits', 'Transfer limits')}</Text>
+                <Text className="mb-xs font-body text-[12px] text-on-surface-variant">
+                  {t('marketplace.perTransfer', 'Per transfer: {min}–{max} {currency}')
+                    .replace('{min}', String(service.limits.per_transfer_min))
+                    .replace('{max}', String(service.limits.per_transfer_max))
+                    .replace('{currency}', service.amount_currency)}
+                </Text>
+                <Text className="mb-xs font-body text-[12px] text-on-surface-variant">
+                  {t('marketplace.dailyMaximum', 'Daily maximum: {amount} {currency}')
+                    .replace('{amount}', String(service.limits.daily_max))
+                    .replace('{currency}', service.amount_currency)}
+                </Text>
+                <Text className="mb-md font-body text-[12px] text-on-surface-variant">
+                  {t('marketplace.monthlyMaximum', 'Monthly maximum: {amount} {currency}')
+                    .replace('{amount}', String(service.limits.monthly_max))
+                    .replace('{currency}', service.amount_currency)}
+                </Text>
+                <Text className="mb-xs font-label text-[12px] font-bold text-on-surface">{t('marketplace.ussdInstructions', 'USSD instructions')}</Text>
+                <Text selectable className="mb-sm font-body text-[12px] leading-5 text-on-surface-variant">{service.channel_instructions.ussd}</Text>
+                <Text className="mb-xs font-label text-[12px] font-bold text-on-surface">{t('marketplace.smsInstructions', 'SMS instructions')}</Text>
+                <Text selectable className="mb-md font-body text-[12px] leading-5 text-on-surface-variant">{service.channel_instructions.sms}</Text>
+                <Text className="font-body text-[12px] leading-5 text-on-surface-variant">
+                  <Text className="font-label font-bold text-on-surface">{t('marketplace.debitNote', 'Debit information')}: </Text>
+                  {service.debit_note}
+                </Text>
+              </MotiView>
+            ))}
+          </View>
+        )}
+
+        {activeCategory === 'all' && feedStates.campaigns === 'empty' && feedStates.offers === 'empty' && packageFeedState === 'empty' && servicesFeedState === 'empty' && (
           <View className="items-center rounded-2xl border border-outline-variant bg-surface-container-lowest px-lg py-xl">
             <Text style={{ fontSize: ss(16) }} className="font-title font-bold text-on-surface text-center">
               {t('marketplace.emptyTitle', 'No active offers right now')}
@@ -414,8 +495,8 @@ const MarketplaceScreen = () => {
 
         {shouldShowMarketplaceCategoryEmpty(
           activeCategory,
-          [filteredCampaigns.length, filteredOffers.length, filteredPackages.length],
-          [feedStates.campaigns, feedStates.offers, packageFeedState],
+          [filteredCampaigns.length, filteredOffers.length, filteredPackages.length, filteredServices.length],
+          [feedStates.campaigns, feedStates.offers, packageFeedState, servicesFeedState],
         ) && (
           <View className="items-center rounded-2xl border border-outline-variant bg-surface-container-lowest px-lg py-lg">
             <Text style={{ fontSize: ss(14) }} className="font-body text-on-surface-variant text-center">

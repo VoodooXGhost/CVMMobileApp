@@ -12,6 +12,7 @@ import {
   STORE_PACKAGE_CATALOG_PATHS,
   normalizeCampaignFeed,
   normalizeCustomerBundleCatalog,
+  normalizeInformationOnlyServices,
   normalizeCustomerOffers,
 } from './campaigns';
 
@@ -326,7 +327,10 @@ const normalizeEndpointData = (endpointName: string, raw: any) => {
     case 'getCvmMarketplace':
       return normalizeCvmMarketplace(raw);
     case 'getStorePackageCatalog':
-      return { packages: normalizeCustomerBundleCatalog(raw) };
+      return {
+        packages: normalizeCustomerBundleCatalog(raw),
+        services: normalizeInformationOnlyServices(raw),
+      };
     case 'getUsageData':
       return normalizeUsageData(raw);
     case 'getNotifications':

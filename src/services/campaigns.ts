@@ -536,6 +536,58 @@ export const normalizeCustomerBundleCatalog = (raw: any) => {
     }));
 };
 
+/** Keep informational catalogue services outside package and purchasable-offer models. */
+export const normalizeInformationOnlyServices = (raw: any) => {
+  const source = unwrapMarketplacePayload(raw);
+  const services = Array.isArray(source.services) ? source.services : [];
+  return services.flatMap((item: any) => {
+    const actions = item?.actions;
+    if (
+      item?.visible_to_mobile !== true ||
+      item?.category !== 'credit_transfer' ||
+      item?.status !== 'information_only' ||
+      !actions ||
+      !['purchase', 'transfer', 'sms', 'ussd'].every((key) => Object.hasOwn(actions, key)) ||
+      Object.keys(actions).some((key) => !['purchase', 'transfer', 'sms', 'ussd'].includes(key)) ||
+      Object.values(actions).some((enabled) => enabled !== false)
+    ) return [];
+
+    const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
+    const limits = item?.limits && typeof item.limits === 'object' ? item.limits : {};
+    const channelInstructions = Array.isArray(item?.channel_instructions) ? item.channel_instructions : [];
+    const instructionByChannel = Object.fromEntries(channelInstructions.map((instruction: any) => [
+      instruction?.channel,
+      typeof instruction?.instruction === 'string' ? instruction.instruction.trim() : '',
+    ]));
+    const normalized = {
+      id: text(item?.id),
+      category: 'credit_transfer' as const,
+      status: 'information_only' as const,
+      title: text(item?.title),
+      summary: text(item?.summary),
+      amount_currency: text(item?.amount_currency),
+      limits: {
+        per_transfer_min: Number(limits.minimum_per_transfer),
+        per_transfer_max: Number(limits.maximum_per_transfer),
+        daily_max: Number(limits.maximum_per_day),
+        monthly_max: Number(limits.maximum_per_month),
+      },
+      channel_instructions: {
+        ussd: text(instructionByChannel.USSD),
+        sms: text(instructionByChannel.SMS),
+      },
+      debit_note: text(item?.debit_note),
+      actions: { ...actions },
+    };
+    if (
+      !normalized.id || !normalized.title || !normalized.summary || normalized.amount_currency !== 'MZN' ||
+      !normalized.debit_note || !normalized.channel_instructions.ussd || !normalized.channel_instructions.sms ||
+      !Object.values(normalized.limits).every((value) => Number.isFinite(value) && value > 0)
+    ) return [];
+    return [normalized];
+  });
+};
+
 /** Do not let RTK Query's retained cache surface offers after a feed error. */
 export const resolveCustomerMarketplaceOffers = (raw: any, hasError = false) =>
   hasError ? [] : normalizeCustomerMarketplaceOffers(raw);
