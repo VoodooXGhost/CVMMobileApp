@@ -740,6 +740,7 @@ export const {
   useRedeemOfferMutation,
   usePurchaseCampaignOfferMutation,
   useGetNotificationsQuery,
+  useLazyGetNotificationsQuery,
   useMarkNotificationsReadMutation,
   useMarkAllNotificationsReadMutation,
   useGetEMolaWalletQuery,

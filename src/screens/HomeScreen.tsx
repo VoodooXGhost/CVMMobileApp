@@ -25,7 +25,7 @@ import {
   useGetAirtimeBalanceQuery,
   useGetCampaignsDataQuery,
   useGetCvmMarketplaceQuery,
-  useGetNotificationsQuery,
+  useLazyGetNotificationsQuery,
   useMarkAllNotificationsReadMutation,
   useMarkNotificationsReadMutation,
 } from '../services/apiSlice';
@@ -96,11 +96,11 @@ const HomeScreen = () => {
   const layout = getResponsiveLayout(sizeClass);
   const spacing = getResponsiveSpacing(sizeClass);
 
-  const {
+  // Load the inbox on demand so it does not compete with Home's first useful content.
+  const [getNotifications, {
     data: notificationResponse,
     isFetching: isFetchingNotifications,
-    refetch: refetchNotifications,
-  } = useGetNotificationsQuery({ limit: 20, cursor: notifCursor, unread_only: false });
+  }] = useLazyGetNotificationsQuery();
   const [markNotificationsRead, { isLoading: isMarkingRead }] = useMarkNotificationsReadMutation();
   const [markAllNotificationsRead, { isLoading: isMarkingAllRead }] = useMarkAllNotificationsReadMutation();
 
@@ -217,7 +217,7 @@ const HomeScreen = () => {
     setNotificationError(null);
     setIsNotifLoading(true);
     try {
-      await refetchNotifications().unwrap();
+      await getNotifications({ limit: 20, cursor: null, unread_only: false }).unwrap();
     } catch (_error) {
       setNotificationError(t('home.notificationsLoadError', 'Unable to load notifications right now.'));
     } finally {
@@ -231,7 +231,7 @@ const HomeScreen = () => {
     setNotifications([]);
     setNotificationError(null);
     try {
-      await refetchNotifications().unwrap();
+      await getNotifications({ limit: 20, cursor: null, unread_only: false }).unwrap();
     } catch (_error) {
       setNotificationError(t('home.notificationsLoadError', 'Unable to load notifications right now.'));
     } finally {
@@ -241,7 +241,13 @@ const HomeScreen = () => {
 
   const handleLoadMoreNotifications = async () => {
     if (isFetchingNotifications || !notificationResponse?.data?.next_cursor) return;
-    setNotifCursor(String(notificationResponse.data.next_cursor));
+    const cursor = String(notificationResponse.data.next_cursor);
+    setNotifCursor(cursor);
+    try {
+      await getNotifications({ limit: 20, cursor, unread_only: false }).unwrap();
+    } catch (_error) {
+      setNotificationError(t('home.notificationsLoadError', 'Unable to load notifications right now.'));
+    }
   };
 
   const handleMarkAllNotificationsRead = async () => {
@@ -815,7 +821,7 @@ const HomeScreen = () => {
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity onPress={() => setNotificationsVisible(false)}>
-                  <Text style={{ fontSize: ss(12) }} className="font-label text-primary font-bold">Close</Text>
+                  <Text style={{ fontSize: ss(12) }} className="font-label text-primary font-bold">{t('common.close', 'Close')}</Text>
                 </TouchableOpacity>
               </View>
             </View>

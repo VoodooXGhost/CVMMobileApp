@@ -5,6 +5,16 @@ const test = require('node:test');
 
 const read = (relativePath) => fs.readFileSync(path.join(__dirname, relativePath), 'utf8');
 
+test('Home notification inbox is fetched only through its on-demand user action', () => {
+  const source = read('../src/screens/HomeScreen.tsx');
+  const apiSource = read('../src/services/apiSlice.ts');
+  assert.match(source, /useLazyGetNotificationsQuery/);
+  assert.doesNotMatch(source, /useGetNotificationsQuery/);
+  assert.match(apiSource, /useLazyGetNotificationsQuery,/);
+  assert.match(source, /const handleOpenNotifications = async \(\) =>/);
+  assert.match(source, /getNotifications\(\{ limit: 20, cursor: null, unread_only: false \}\)\.unwrap\(\)/);
+});
+
 test('Home dashboard error state exposes an accessible retry wired to the query', () => {
   const source = read('../src/screens/HomeScreen.tsx');
   const errorBlock = source.slice(source.indexOf('if (error) {'), source.indexOf('\n  return (\n    <SafeAreaView'));
