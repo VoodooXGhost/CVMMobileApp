@@ -38,6 +38,7 @@ import { platformStorage } from '../services/storage';
 import {
   CampaignItem,
   getCampaignFeedState,
+  makeCustomerItemsReadOnly,
   loadCampaignFavorites,
   getNormalizedCampaignItems,
   resolveCustomerMarketplaceOffers,
@@ -47,6 +48,7 @@ import {
   shouldShowMarketplacePicks,
   saveCampaignFavorites,
   normalizeOfferAsCampaignItem,
+  shouldTreatCustomerFeedAsStale,
 } from '../services/campaigns';
 import { useCampaignUssdAction } from '../hooks/useCampaignUssdAction';
 import CampaignDetailModal from '../components/CampaignDetailModal';
@@ -69,6 +71,7 @@ const HomeScreen = () => {
   });
   const {
     data: marketplaceResponse,
+    isFetching: isMarketplaceFetching,
     error: marketplaceError,
     refetch: refetchMarketplace,
   } = useGetCvmMarketplaceQuery();
@@ -110,10 +113,22 @@ const HomeScreen = () => {
 
   const homeData = response?.data || {};
   const { profile } = homeData;
-  const campaigns = getNormalizedCampaignItems(campaignResponse, Boolean(campaignError));
+  const campaignsAreStale = shouldTreatCustomerFeedAsStale(
+    Boolean(campaignResponse), isCampaignsFetching, Boolean(campaignError),
+  );
+  const normalizedCampaigns = getNormalizedCampaignItems(campaignResponse);
+  const campaigns = campaignsAreStale
+    ? makeCustomerItemsReadOnly(normalizedCampaigns)
+    : normalizedCampaigns;
   const resolvedAirtimeBalance = getAuthoritativeAirtimeBalance(airtimeBalanceResponse);
   const resolvedDataBalance = getAuthoritativeDataBalance(airtimeBalanceResponse);
-  const safeOffers = resolveCustomerMarketplaceOffers(marketplaceResponse, Boolean(marketplaceError));
+  const offersAreStale = shouldTreatCustomerFeedAsStale(
+    Boolean(marketplaceResponse), isMarketplaceFetching, Boolean(marketplaceError),
+  );
+  const normalizedOffers = resolveCustomerMarketplaceOffers(marketplaceResponse);
+  const safeOffers = offersAreStale
+    ? makeCustomerItemsReadOnly(normalizedOffers)
+    : normalizedOffers;
   const safeCategories = Array.from(new Set(safeOffers.map((offer) => offer.category).filter(Boolean)));
   const allCategoryLabel = t('common.all', 'All');
   const offerCategoryOptions = [
@@ -204,6 +219,7 @@ const HomeScreen = () => {
   const campaignFeedState = getCampaignFeedState({
     isFetching: isCampaignsFetching,
     isError: Boolean(campaignError),
+    hasCachedData: Boolean(campaignResponse),
     itemCount: visibleCampaigns.length,
   });
 
@@ -542,6 +558,12 @@ const HomeScreen = () => {
             ))}
           </ScrollView>
 
+          {campaignFeedState === 'stale' ? (
+            <Text accessibilityRole="alert" style={{ fontSize: Math.max(14, ss(14)) }} className="mb-sm font-body text-on-surface-variant">
+              {t('marketplace.staleReadOnly', 'Connection unavailable. Showing previously loaded items that may be out of date. Activation is disabled until refresh succeeds.')}
+            </Text>
+          ) : null}
+
           {campaignFeedState === 'error' ? (
             <View className="bg-surface-container-lowest rounded-xl p-md mb-md shadow-sm items-center justify-center">
               <Text style={{ fontSize: ss(14) }} className="font-body text-on-surface text-center">
@@ -667,6 +689,11 @@ const HomeScreen = () => {
            <Text style={{ fontSize: ss(18) }} className="font-title mb-md font-semibold">
              {t('home.marketplacePicks', 'Marketplace Picks')}
            </Text>
+           {offersAreStale ? (
+             <Text accessibilityRole="alert" style={{ fontSize: Math.max(14, ss(14)) }} className="mb-sm font-body text-on-surface-variant">
+               {t('marketplace.staleReadOnly', 'Connection unavailable. Showing previously loaded items that may be out of date. Activation is disabled until refresh succeeds.')}
+             </Text>
+           ) : null}
            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-md">
               {offerCategoryOptions.map((cat: { key: string; label: string }) => (
                 <TouchableOpacity

@@ -337,3 +337,16 @@
   the BFF-to-CVM customer journey remain unverified. The Dec 1 testing hold and
   campaign rotation/dispatch approval questions recorded above remain open;
   no campaigns, catalogue rows, or customer data were changed or dispatched.
+
+## Cached Customer Feed Safety (8 December 2026)
+
+- Home now retains the last successful account-scoped campaign and offer
+  response during refresh and transport failure, matching Marketplace behavior.
+  Cached cards are marked read-only: customer activation actions are stripped
+  until the feed refresh succeeds, and the UI displays the localized stale-data
+  notice. This is an in-memory RTK Query cache; persistence across app restarts
+  is not claimed.
+- Verification: `npm run ci:check` passes 113 tests, including the Home stale
+  card regression; `git diff --check` passes. This source verification does not
+  change the unresolved API deployment, authenticated UAT, Play signing, or
+  campaign approval/dispatch gates above.

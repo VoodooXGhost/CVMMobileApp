@@ -257,6 +257,7 @@ export const getCampaignFeedState = ({
   hasCachedData?: boolean;
   itemCount: number;
 }): 'loading' | 'error' | 'empty' | 'ready' | 'stale' => {
+  if (hasCachedData && (isFetching || isError)) return 'stale';
   if (isError) return hasCachedData ? 'stale' : 'error';
   if (isFetching && itemCount === 0) return 'loading';
   return itemCount > 0 ? 'ready' : 'empty';

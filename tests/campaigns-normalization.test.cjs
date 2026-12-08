@@ -92,6 +92,15 @@ test('Home distinguishes an empty saved-campaign filter from an empty live feed'
   assert.match(source, /campaignFilter === 'saved'[\s\S]*campaignSavedEmpty/);
 });
 
+test('Home keeps cached campaign and offer cards read-only during refresh and errors', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../src/screens/HomeScreen.tsx'), 'utf8');
+  assert.match(source, /makeCustomerItemsReadOnly\(normalizedCampaigns\)/);
+  assert.match(source, /shouldTreatCustomerFeedAsStale\(\s*Boolean\(campaignResponse\), isCampaignsFetching, Boolean\(campaignError\),?\s*\)/);
+  assert.match(source, /makeCustomerItemsReadOnly\(normalizedOffers\)/);
+  assert.match(source, /shouldTreatCustomerFeedAsStale\(\s*Boolean\(marketplaceResponse\), isMarketplaceFetching, Boolean\(marketplaceError\),?\s*\)/);
+  assert.match(source, /visibleCampaigns/);
+});
+
 test('missing customer identity is not replaced with a fabricated name or balance', () => {
   const apiSource = fs.readFileSync(path.join(__dirname, '../src/services/apiSlice.ts'), 'utf8');
   assert.match(apiSource, /first_name: profile\.first_name \?\? profile\.firstName \?\? null/);
@@ -213,6 +222,7 @@ test('Marketplace wires campaign bookmarks to persisted local favorite state', (
 test('campaign feed state prioritizes a connection error over stale cached items', () => {
   assert.equal(getCampaignFeedState({ isFetching: false, isError: true, itemCount: 2 }), 'error');
   assert.equal(getCampaignFeedState({ isFetching: false, isError: true, hasCachedData: true, itemCount: 2 }), 'stale');
+  assert.equal(getCampaignFeedState({ isFetching: true, isError: false, hasCachedData: true, itemCount: 2 }), 'stale');
   assert.equal(getCampaignFeedState({ isFetching: true, isError: false, itemCount: 0 }), 'loading');
   assert.equal(getCampaignFeedState({ isFetching: false, isError: false, itemCount: 0 }), 'empty');
   assert.equal(getCampaignFeedState({ isFetching: false, isError: false, itemCount: 2 }), 'ready');
@@ -935,7 +945,8 @@ test('keeps API-normalized campaigns available to screens without filtering them
 
   const homeSource = fs.readFileSync(path.join(__dirname, '../src/screens/HomeScreen.tsx'), 'utf8');
   const marketplaceSource = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
-  assert.match(homeSource, /getNormalizedCampaignItems\(campaignResponse, Boolean\(campaignError\)\)/);
+  assert.match(homeSource, /getNormalizedCampaignItems\(campaignResponse\)/);
+  assert.match(homeSource, /campaignsAreStale[\s\S]*makeCustomerItemsReadOnly\(normalizedCampaigns\)/);
   assert.match(marketplaceSource, /getNormalizedCampaignItems\(campaignPayload\)/);
   assert.doesNotMatch(homeSource, /normalizeCampaignFeed\(campaignResponse/);
   assert.doesNotMatch(marketplaceSource, /normalizeCampaignFeed\(\{/);
