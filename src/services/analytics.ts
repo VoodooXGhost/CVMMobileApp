@@ -41,30 +41,60 @@ let cachedDeviceId = '';
 let trackedImpressions = new Set<string>();
 let cachedAssignments: Record<string, string> = {};
 
-const redactProperties = (properties: Record<string, any>) => {
+const BLOCKED_ANALYTICS_KEYS = new Set([
+  'accesskey', 'access_token', 'accesstoken', 'apikey', 'authorization', 'auth',
+  'cardnumber', 'clientsecret', 'credential', 'credentials', 'cvv', 'pan',
+  'password', 'pin', 'privatekey', 'refreshtoken', 'secret', 'secretkey', 'sessiontoken', 'token',
+]);
+
+const redactNestedValue = (value: any, ancestors: WeakSet<object>): any => {
+  if (value == null || typeof value !== 'object') return value;
+  if (ancestors.has(value)) return '[Circular]';
+
+  ancestors.add(value);
+  if (Array.isArray(value)) {
+    const redacted = value.map((item) => redactNestedValue(item, ancestors));
+    ancestors.delete(value);
+    return redacted;
+  }
+
   const redacted: Record<string, any> = {};
-  const blockedKeys = ['pin', 'token', 'access_token', 'refresh_token', 'card_number', 'pan', 'cvv'];
-  Object.keys(properties || {}).forEach((key) => {
-    if (!blockedKeys.includes(key.toLowerCase())) {
-      redacted[key] = properties[key];
+  Object.entries(value).forEach(([key, nestedValue]) => {
+    const normalizedKey = key.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!BLOCKED_ANALYTICS_KEYS.has(normalizedKey)) {
+      redacted[key] = redactNestedValue(nestedValue, ancestors);
     }
   });
+  ancestors.delete(value);
   return redacted;
 };
+
+export const redactProperties = (properties: Record<string, any>) =>
+  redactNestedValue(properties || {}, new WeakSet<object>());
+
+const sanitizeQueue = (events: any[]): AnalyticsEvent[] => events
+  .filter((event) => event && typeof event === 'object' && !Array.isArray(event))
+  .map((event) => redactProperties(event) as AnalyticsEvent);
 
 const safeParseQueue = async (): Promise<AnalyticsEvent[]> => {
   try {
     const raw = await platformStorage.getItemAsync(ANALYTICS_QUEUE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    const sanitized = sanitizeQueue(parsed);
+    if (JSON.stringify(parsed) !== JSON.stringify(sanitized)) {
+      await persistQueue(sanitized);
+    }
+    return sanitized;
   } catch (_error) {
     return [];
   }
 };
 
 const persistQueue = async (queue: AnalyticsEvent[]) => {
-  const trimmed = queue.slice(-QUEUE_LIMIT);
+  const sanitized = sanitizeQueue(queue);
+  const trimmed = sanitized.slice(-QUEUE_LIMIT);
   if (queue.length > QUEUE_LIMIT) {
     const dropped = queue.length - QUEUE_LIMIT;
     const priorDropped = Number((await platformStorage.getItemAsync(ANALYTICS_QUEUE_DROP_COUNT_KEY)) || '0');
@@ -127,7 +157,7 @@ export const track = async (
     device_id: await getDeviceId(),
     session_id: sessionId,
     screen: context.screen || 'unknown',
-    context,
+    context: redactProperties(context),
     properties: redactProperties(properties),
     experiment_assignments: assignments,
   };
@@ -198,7 +228,7 @@ export const flushToBackend = async () => {
 };
 
 export const exportEvents = async () => {
-  const queue = await safeParseQueue();
+  const queue = sanitizeQueue(await safeParseQueue());
   const payload = JSON.stringify(queue, null, 2);
   await platformStorage.setItemAsync(ANALYTICS_EXPORT_TS_KEY, new Date().toISOString());
   return payload;

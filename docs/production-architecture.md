@@ -187,6 +187,10 @@
 - Marketplace campaign bookmarks use the same local persistence and
   save/unsave analytics as Home. They are customer preferences only and do not
   mutate CVM campaign records.
+- Analytics recursively removes credential/payment fields from event properties
+  and context, including legacy queued events before upload or export. This is
+  client-side defense in depth; server-side analytics ingestion must still
+  validate and minimize collected fields.
 - Home gamification is treated as actionable CVM state: omitted or incomplete
   streak, milestone, or spin-eligibility fields normalize to unavailable, and
   a reward spin is enabled only when CVM explicitly returns
@@ -227,16 +231,24 @@
   customer-safe USSD target. The app records the action attempt before opening
   the phone handler; OS handoff is not represented as a completed activation or
   purchase. Packages without an approved target remain details-only.
-- The Tmcel screenshots are product evidence, not proof of current availability
-  or authorization. Malta M activation instructions conflict (option 6 versus
-  option 9); Pacote Jovem and GIGA have no activation route in the supplied
-  screenshots. No client-side codes or balances are inferred. Airtime/data
-  balances remain unavailable unless supported by an authoritative API; USSD
-  can provide a customer-initiated carrier self-service route only when CVM
-  explicitly publishes the approved instructions.
-- Tomala credit transfers and GIRO airtime top-ups are not bundle packages and
-  are excluded from this catalogue. Existing three campaign records and their
-  schedule/state are not modified by this client change.
+- The CVM seed manifest now contains 73 fixed-price rows across Ilimitado,
+  Pacote Jovem, Malta M, NetGiro/HAPPY HOUR (including two no-validity tiers),
+  GIGA, and GIRO airtime recharge.
+  This is seeded catalogue content, not a hardcoded app fallback; the feed
+  remains empty until the CVM endpoint is deployed and the manifest is
+  explicitly provisioned.
+- Malta M and GIRO recharge are browse-only. Malta M's published menu options
+  conflict (option 6 versus option 9), and its tiers differ from an older CVM
+  catalogue. GIRO top-up validity is stated as unspecified because the source
+  rate card does not provide it. Enable no USSD action until the source terms
+  and the Malta menu are reconciled. Pacote Jovem and GIGA also remain
+  browse-only until an approved activation path is available.
+- Tomalá is a variable-value credit-transfer service, not a fixed-price bundle;
+  it needs a separate customer-confirmed service journey before inclusion in the
+  Store. Airtime/data balances remain unavailable unless supported by an
+  authoritative API; USSD can provide a customer-initiated carrier self-service
+  route only when CVM explicitly publishes the approved instructions. Existing
+  three campaign records and their schedule/state are not modified.
 - Home and Services display a balance only when the balance payload explicitly
   marks it authoritative and includes an observation time no more than five
   minutes old (with a one-minute future-clock tolerance). Otherwise the app
