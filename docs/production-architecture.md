@@ -278,8 +278,12 @@
   available to this build and the live CVM package catalogue has not yet been
   provisioned/deployed. The preview will therefore not show package rows until
   that backend gate is completed.
-- No app was installed on the connected emulator or a physical handset as part
-  of this build.
+- The preview APK was subsequently installed on the connected Android emulator
+  and launched. Visual inspection confirmed the Portuguese login screen rendered
+  and the app process stayed alive; the recent log scan found no fatal app
+  exception. No login, authenticated feed call, purchase, or USSD action was
+  performed, so this is a startup smoke test only, not full customer-journey
+  verification.
 
 ## Marketplace Usability Review (8 December 2026)
 
@@ -298,8 +302,11 @@
   currently consumed for Tomalá. Portuguese campaign/offer copy therefore
   remains an upstream CVM data/contract requirement; the app must not invent
   translations for customer terms.
-- Mobile verification on this revision: `npm run ci:check` passed with 105
+- Mobile verification on this revision: `npm run ci:check` passed with 106
   tests; TypeScript and `git diff --check` passed. This is source verification,
-  not authenticated device or production-feed verification. The latest known
-  production package-catalogue response is still 404, and campaigns/offers
-  returned 401 only when queried without an approved UAT session.
+  not authenticated customer-journey verification. The preview launch smoke
+  test reached the Portuguese login screen on Android; no credentials were
+  entered. A fresh unauthenticated gateway check on 8 Dec returned health 200,
+  package catalogue 404, campaigns 401, and offers 401. The 401 results only
+  confirm authentication is required, not whether the feeds work for a
+  customer. Emulator network was unavailable during the UI check.
