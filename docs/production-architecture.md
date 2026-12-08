@@ -394,15 +394,16 @@
   include the offer's visible promotion badge and discount amount. Offer copy
   itself remains CVM-owned; this change adds no offer names, prices, or terms to
   the client.
-- Review follow-ups remain: CVM campaigns/offers need an approved Portuguese
-  localization contract; Marketplace list rendering should be revisited if the
+- Review follow-ups remain: CVM must supply approved Portuguese campaign/offer
+  copy; Marketplace list rendering should be revisited if the
   live feed grows beyond its current expected size; and authenticated feed/BFF
   routing must be verified against the deployed topology.
 - Verification: `npm run ci:check` passes 118 tests, `npx tsc --noEmit
   --pretty false` passes, and `git diff --check` passes. This is source-level
   verification only. The production package route still returns 404 anonymously,
-  campaigns/offers require authentication, no approved UAT session is available,
-  and Play signing/release gates remain unresolved.
+  campaigns/offers require authentication; the approved UAT session is not
+  provisioned in the checked release environment; and Play signing/release gates
+  remain unresolved.
 
 ## CVM-Provided Customer Localizations (8 December 2026)
 
@@ -420,3 +421,21 @@
 - Mobile source commit `1fa7511` passed the GitHub Actions `mobile-app-ci` run
   and local TypeScript/123-test checks. This does not verify an authenticated
   deployed feed, customer journey, or Play-distributed artifact.
+
+## UAT Approval and Dev Preflight (8 December 2026)
+
+- Kat confirmed UAT approval. This authorizes the approved UAT scope but does not
+  itself provision a bearer session or authorize campaign dispatch/Production
+  release. No managed UAT token/session or SSH identity was present in the
+  checked environment; no default credentials or login POST were attempted.
+- Anonymous direct Dev GETs through the documented Nginx-to-CVM route returned
+  health `200`, package catalogue `401`, campaigns `401`, and offers `401`. This
+  confirms protected routes are reachable, but authenticated payloads/counts and
+  the deployed revision/migration remain unverified.
+- Production anonymous checks remain health `200`, package catalogue `404`,
+  campaigns `401`, and offers `401`. No backend deployment or migration was
+  performed.
+- The release review found an existing signed v9/code 9 AAB and internal tester
+  opt-in link, but no current-source v10/code 10 AAB. Managed signing inputs and
+  a confirmed UAT API origin are not available in the checked environment. The
+  Play upload path remains blocked pending those release-owner inputs.
