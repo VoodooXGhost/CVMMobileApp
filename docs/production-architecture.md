@@ -212,3 +212,24 @@
   remain separate rollout checks. This mobile implementation does not seed
   production CVM records, deploy backend code, or indicate that campaigns have
   started.
+
+## Phone Preview Build (8 December 2026)
+
+- Built a standalone ARM64 Android preview from the current mobile source at
+  `android/app/build/outputs/apk/preview/app-preview.apk`. It bundles the app
+  JavaScript and targets API 36, so it does not require Metro to run.
+- The preview uses package `mz.tmcel.superapp.preview` and is signed with the
+  local Android debug key. It can be installed beside the Play Store package,
+  but it is not a Play-uploadable build and cannot update the Play-installed
+  application.
+- The preview was built with the TLS-verified API origin
+  `https://apigw2.tmcel.mz`; the source app configuration disables cleartext
+  traffic. The health endpoint returned HTTP 200 from the build environment.
+  This does not prove that login or mobile feeds work from the phone's network.
+- Play Console remains unchanged at Internal testing version code 4. No upload
+  was made because the registered upload-key password/configuration is not
+  available to this build and the live CVM package catalogue has not yet been
+  provisioned/deployed. The preview will therefore not show package rows until
+  that backend gate is completed.
+- No app was installed on the connected emulator or a physical handset as part
+  of this build.
