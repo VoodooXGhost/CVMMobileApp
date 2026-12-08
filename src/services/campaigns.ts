@@ -559,6 +559,27 @@ export const normalizeInformationOnlyServices = (raw: any) => {
       instruction?.channel,
       typeof instruction?.instruction === 'string' ? instruction.instruction.trim() : '',
     ]));
+    // Keep translations API-owned and use them only when the full locale copy is present.
+    const ptLocale = item?.localizations?.['pt-MZ'];
+    const ptInstructions = Array.isArray(ptLocale?.channel_instructions) ? ptLocale.channel_instructions : [];
+    const ptInstructionByChannel = Object.fromEntries(ptInstructions.map((instruction: any) => [
+      instruction?.channel,
+      typeof instruction?.instruction === 'string' ? instruction.instruction.trim() : '',
+    ]));
+    const ptCopy = {
+      title: text(ptLocale?.title),
+      category_label: text(ptLocale?.category_label),
+      summary: text(ptLocale?.summary),
+      channel_instructions: {
+        ussd: text(ptInstructionByChannel.USSD),
+        sms: text(ptInstructionByChannel.SMS),
+      },
+      debit_note: text(ptLocale?.debit_note),
+    };
+    const localizations = [ptCopy.title, ptCopy.category_label, ptCopy.summary, ptCopy.debit_note].every(Boolean) &&
+      Object.values(ptCopy.channel_instructions).every(Boolean)
+      ? { 'pt-MZ': ptCopy }
+      : {};
     const normalized = {
       id: text(item?.id),
       category: 'credit_transfer' as const,
@@ -577,6 +598,7 @@ export const normalizeInformationOnlyServices = (raw: any) => {
         sms: text(instructionByChannel.SMS),
       },
       debit_note: text(item?.debit_note),
+      localizations,
       actions: { ...actions },
     };
     if (

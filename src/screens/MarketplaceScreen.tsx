@@ -343,7 +343,7 @@ const MarketplaceScreen = () => {
             {packageFeedState === 'error' ? (
               <View className="items-center rounded-xl border border-outline-variant bg-surface-container-lowest p-md">
                 <Text className="font-body text-[14px] text-on-surface text-center">
-                  {t('marketplace.packagesLoadError', 'Packages could not be loaded. Please try again.')}
+                  {t('marketplace.catalogLoadError', 'Packages and service information could not be loaded. Please try again.')}
                 </Text>
                 <TouchableOpacity
                   accessibilityRole="button"
@@ -404,12 +404,12 @@ const MarketplaceScreen = () => {
           </View>
         )}
 
-        {(servicesFeedState === 'error' || servicesFeedState === 'loading' || servicesFeedState === 'empty' || filteredServices.length > 0) && (
+        {(servicesFeedState === 'error' && packageFeedState !== 'error' || servicesFeedState === 'loading' || servicesFeedState === 'empty' || filteredServices.length > 0) && (
           <View className="mb-lg">
             <Text style={{ fontSize: ss(18) }} className="font-title font-bold text-on-surface mb-md">
               {t('marketplace.informationServices', 'Helpful Tmcel services')}
             </Text>
-            {servicesFeedState === 'error' ? (
+            {servicesFeedState === 'error' && packageFeedState !== 'error' ? (
               <View accessibilityRole="alert" className="rounded-xl border border-outline-variant bg-surface-container-lowest p-md">
                 <Text className="font-body text-[14px] text-on-surface text-center">
                   {t('marketplace.servicesLoadError', 'Service information could not be loaded. Check your connection and try again.')}
@@ -429,8 +429,10 @@ const MarketplaceScreen = () => {
                   {t('marketplace.servicesEmpty', 'No additional service information is available right now.')}
                 </Text>
               </View>
-            ) : filteredServices.map((service: any, index: number) => (
-              <MotiView
+            ) : filteredServices.map((service: any, index: number) => {
+              const serviceCopy = language === 'pt' ? service.localizations?.['pt-MZ'] || service : service;
+              return (
+                <MotiView
                 key={service.id || `${service.category}:${service.title}:${index}`}
                 from={{ opacity: 0, translateY: 8 }}
                 animate={{ opacity: 1, translateY: 0 }}
@@ -440,13 +442,13 @@ const MarketplaceScreen = () => {
               >
                 <View className="mb-sm flex-row items-start justify-between">
                   <Text style={{ fontSize: ss(16) }} className="mr-sm flex-1 font-title font-bold text-on-surface">
-                    {service.title}
+                    {serviceCopy.title}
                   </Text>
                   <Text style={{ fontSize: ss(10) }} className="rounded-full bg-primary-container px-sm py-xs font-label font-bold text-on-surface">
                     {t('marketplace.informationOnly', 'Information only')}
                   </Text>
                 </View>
-                <Text className="mb-md font-body text-[13px] leading-5 text-on-surface-variant">{service.summary}</Text>
+                <Text className="mb-md font-body text-[13px] leading-5 text-on-surface-variant">{serviceCopy.summary}</Text>
                 <Text className="mb-xs font-label text-[12px] font-bold text-on-surface">{t('marketplace.serviceLimits', 'Transfer limits')}</Text>
                 <Text className="mb-xs font-body text-[12px] text-on-surface-variant">
                   {t('marketplace.perTransfer', 'Per transfer: {min}–{max} {currency}')
@@ -465,15 +467,16 @@ const MarketplaceScreen = () => {
                     .replace('{currency}', service.amount_currency)}
                 </Text>
                 <Text className="mb-xs font-label text-[12px] font-bold text-on-surface">{t('marketplace.ussdInstructions', 'USSD instructions')}</Text>
-                <Text selectable className="mb-sm font-body text-[12px] leading-5 text-on-surface-variant">{service.channel_instructions.ussd}</Text>
+                <Text selectable className="mb-sm font-body text-[12px] leading-5 text-on-surface-variant">{serviceCopy.channel_instructions.ussd}</Text>
                 <Text className="mb-xs font-label text-[12px] font-bold text-on-surface">{t('marketplace.smsInstructions', 'SMS instructions')}</Text>
-                <Text selectable className="mb-md font-body text-[12px] leading-5 text-on-surface-variant">{service.channel_instructions.sms}</Text>
+                <Text selectable className="mb-md font-body text-[12px] leading-5 text-on-surface-variant">{serviceCopy.channel_instructions.sms}</Text>
                 <Text className="font-body text-[12px] leading-5 text-on-surface-variant">
                   <Text className="font-label font-bold text-on-surface">{t('marketplace.debitNote', 'Debit information')}: </Text>
-                  {service.debit_note}
+                  {serviceCopy.debit_note}
                 </Text>
-              </MotiView>
-            ))}
+                </MotiView>
+              );
+            })}
           </View>
         )}
 

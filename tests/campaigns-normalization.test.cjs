@@ -344,6 +344,18 @@ test('information-only service normalization is separate and rejects any enabled
             { channel: 'SMS', instruction: 'Send SMS: 333 <recipient number> <credit amount> to 082.' },
           ],
           debit_note: 'Transfers are deducted from the sender’s main credit.',
+          localizations: {
+            'pt-MZ': {
+              title: 'Tomalá',
+              category_label: 'Transferência de crédito',
+              summary: 'O Tomalá é um serviço que lhe permite enviar parte do seu crédito para quem não tenha.',
+              channel_instructions: [
+                { channel: 'USSD', instruction: 'Digite no seu telemóvel *123# e escolha a opção Tomalá.' },
+                { channel: 'SMS', instruction: 'No celular escreva a mensagem: 333 <número do destinatário> <valor do crédito> e envie para 082.' },
+              ],
+              debit_note: 'Todas as transferências serão descontadas no crédito principal de quem partilha.',
+            },
+          },
           actions: { purchase: false, transfer: false, sms: false, ussd: false },
           price: 1,
         },
@@ -367,6 +379,8 @@ test('information-only service normalization is separate and rejects any enabled
   assert.deepEqual(services[0].actions, { purchase: false, transfer: false, sms: false, ussd: false });
   assert.equal(services[0].channel_instructions.ussd, 'Dial *123# and choose Tomalá.');
   assert.equal(services[0].channel_instructions.sms, 'Send SMS: 333 <recipient number> <credit amount> to 082.');
+  assert.equal(services[0].localizations['pt-MZ'].category_label, 'Transferência de crédito');
+  assert.match(services[0].localizations['pt-MZ'].channel_instructions.sms, /<número do destinatário>/);
   assert.equal('price' in services[0], false);
   assert.equal('customer_action_enabled' in services[0], false);
   assert.deepEqual(normalizeCustomerBundleCatalog(payload), []);
@@ -382,11 +396,17 @@ test('Marketplace renders information-only service text without action controls 
   assert.match(screen, /servicesFeedState === 'loading'/);
   assert.match(screen, /servicesFeedState === 'error'/);
   assert.match(screen, /servicesFeedState === 'empty'/);
-  assert.match(screen, /service\.channel_instructions\.ussd/);
-  assert.match(screen, /service\.channel_instructions\.sms/);
-  assert.match(screen, /service\.debit_note/);
+  assert.match(screen, /serviceCopy\.channel_instructions\.ussd/);
+  assert.match(screen, /serviceCopy\.channel_instructions\.sms/);
+  assert.match(screen, /serviceCopy\.debit_note/);
   assert.doesNotMatch(screen, /Linking\.openURL\(.*service|handleCampaignCustomerAction\(.*service|onPress=.*service\.channel_instructions/);
   assert.match(screen, /t\('marketplace\.informationOnly'/);
+});
+
+test('Marketplace shows only one retry panel when the shared catalogue feed fails', () => {
+  const screen = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
+  assert.match(screen, /catalogLoadError/);
+  assert.match(screen, /servicesFeedState === 'error' && packageFeedState !== 'error'/);
 });
 
 test('Store package feed is separate from campaign and offer feeds', () => {
@@ -491,9 +511,16 @@ test('offer category filtering uses a stable all key independent of translated l
 });
 
 test('campaign categories use localized customer labels with safe fallbacks', () => {
-  const translate = (key, fallback) => key === 'campaign.categories.data' ? 'Dados' : fallback;
+  const translations = fs.readFileSync(path.join(__dirname, '../src/services/i18n.tsx'), 'utf8');
+  const translate = (key, fallback) => ({
+    'campaign.categories.data': 'Dados',
+    'campaign.categories.credit_transfer': 'Transferência de crédito',
+  })[key] || fallback;
   assert.equal(translateCampaignCategory('Data', translate), 'Dados');
+  assert.equal(translateCampaignCategory('credit_transfer', translate), 'Transferência de crédito');
   assert.equal(translateCampaignCategory('Campaign type X', translate), 'Campaign type X');
+  assert.match(translations, /credit_transfer:\s*'Credit transfer'/);
+  assert.match(translations, /credit_transfer:\s*'Transferência de crédito'/);
 });
 
 test('campaign expiry formatting follows the selected app language and Mozambique timezone', () => {
