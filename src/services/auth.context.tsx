@@ -2,8 +2,11 @@ import React, { createContext, useState, useContext, useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
 import axios from 'axios';
 import { getZeroRateRequestHeaders, runtimeConfig } from '../config/runtime';
+import { resetApiCache } from '../store';
 import { flushToBackend, setAnalyticsIdentity, track } from './analytics';
 import { logger } from './logger';
+import { clearCampaignAccountState } from './campaigns';
+import { platformStorage } from './storage';
 import {
   clearAuthSession,
   getDeviceIdentifier,
@@ -176,9 +179,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // If any shared API request invalidates the session, move the app back to the login shell.
     const unsubscribe = subscribeAuthSessionInvalidation(() => {
       try {
+        resetApiCache();
         setToken(null);
         setUser(null);
+        setStoredMsisdn(null);
         void setAnalyticsIdentity(null);
+        void clearCampaignAccountState().catch((error) => {
+          logger.warn('Campaign account state cleanup failed during session invalidation', error);
+        });
       } catch (error) {
         logger.warn('Session invalidation handling failed', error);
       }
@@ -212,6 +220,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } catch (sessionClearError) {
         logger.warn('Pre-login session clear failed', sessionClearError);
       }
+      resetApiCache();
 
       let deviceId = `device-${Date.now().toString(36)}`;
       try {
@@ -323,6 +332,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const { accessToken, refreshToken, userData } = mapSessionAuthPayload(response.data);
       if (accessToken) {
         await persistAuthSession({ accessToken, refreshToken, userData, provenance: 'google' });
+        resetApiCache();
         setToken(accessToken);
         setUser(userData ?? null);
         await setAnalyticsIdentity(userData?.msisdn ?? userData?.username ?? userData?.email);
@@ -351,7 +361,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         await persistAuthSession({ accessToken, refreshToken, userData, provenance: 'google' });
         await persistStoredMsisdn(msisdn);
         setStoredMsisdn(msisdn);
-        
+        resetApiCache();
         setToken(accessToken);
         setUser(userData ?? null);
         await setAnalyticsIdentity(userData?.msisdn ?? userData?.username ?? userData?.email ?? msisdn);
@@ -370,19 +380,50 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (_error) {
       // Remote revoke is best-effort; local session clear still proceeds.
     }
-    // Fully clear auth tokens, session data, and the stored MSISDN so next launch requires full credentials
-    await clearAuthSession();
-    await clearStoredMsisdn();
+    // Attempt both secure-storage clears, but always discard in-memory account data and cached responses.
+    let cleanupError: unknown;
+    try {
+      await platformStorage.setItemAsync('auth_session_invalidated_at', new Date().toISOString());
+    } catch (error) {
+      cleanupError = error;
+    }
+    try {
+      await clearAuthSession();
+    } catch (error) {
+      cleanupError ??= error;
+    }
+    try {
+      await clearStoredMsisdn();
+    } catch (error) {
+      cleanupError ??= error;
+    }
+    resetApiCache();
     setToken(null);
     setUser(null);
     setStoredMsisdn(null);
-    await setAnalyticsIdentity(null);
+    try {
+      await setAnalyticsIdentity(null);
+    } catch (error) {
+      logger.warn('Analytics identity cleanup failed during logout', error);
+    }
+    try {
+      await clearCampaignAccountState();
+    } catch (error) {
+      logger.warn('Campaign account state cleanup failed during logout', error);
+    }
+    if (cleanupError) throw cleanupError;
   };
 
   const clearMsisdn = async () => {
     // Clear stored MSISDN to allow user to switch accounts/log in under a different number
     await clearStoredMsisdn();
     setStoredMsisdn(null);
+    resetApiCache();
+    try {
+      await clearCampaignAccountState();
+    } catch (error) {
+      logger.warn('Campaign account state cleanup failed during account switch', error);
+    }
   };
 
   return (

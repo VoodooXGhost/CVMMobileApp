@@ -114,6 +114,7 @@ export const persistAuthSession = async ({
   if (userData != null) {
     await platformStorage.setItemAsync(USER_DATA_KEY, JSON.stringify(userData));
   }
+  await platformStorage.deleteItemAsync(SESSION_INVALIDATION_KEY);
 };
 
 const STORED_MSISDN_KEY = 'storedMsisdn';
@@ -125,6 +126,7 @@ export const persistStoredMsisdn = async (msisdn: string) => {
 
 export const getStoredMsisdn = async () => {
   // Retrieve the stored MSISDN from platform-specific secure storage. Returns null if not logged in previously.
+  if (await platformStorage.getItemAsync(SESSION_INVALIDATION_KEY)) return null;
   return await platformStorage.getItemAsync(STORED_MSISDN_KEY);
 };
 
@@ -141,12 +143,26 @@ export const clearAuthSession = async () => {
 };
 
 export const invalidateAuthSession = async () => {
-  await clearAuthSession();
-  await platformStorage.setItemAsync(SESSION_INVALIDATION_KEY, new Date().toISOString());
-  notifyAuthSessionInvalidated();
+  let invalidationError: unknown;
+  try {
+    await platformStorage.setItemAsync(SESSION_INVALIDATION_KEY, new Date().toISOString());
+  } catch (error) {
+    invalidationError = error;
+  }
+  try {
+    await clearAuthSession();
+  } catch (error) {
+    invalidationError ??= error;
+  } finally {
+    notifyAuthSessionInvalidated();
+  }
+  if (invalidationError) throw invalidationError;
 };
 
 export const getStoredAuthTokens = async () => {
+  if (await platformStorage.getItemAsync(SESSION_INVALIDATION_KEY)) {
+    return { accessToken: null, refreshToken: null, userData: null };
+  }
   const accessToken = await platformStorage.getItemAsync(ACCESS_TOKEN_KEY);
   const refreshToken = await platformStorage.getItemAsync(REFRESH_TOKEN_KEY);
   const userData = await platformStorage.getItemAsync(USER_DATA_KEY);
@@ -165,6 +181,7 @@ export const getStoredAuthTokens = async () => {
 };
 
 export const getSessionProvenance = async () => {
+  if (await platformStorage.getItemAsync(SESSION_INVALIDATION_KEY)) return null;
   return await platformStorage.getItemAsync(SESSION_PROVENANCE_KEY);
 };
 

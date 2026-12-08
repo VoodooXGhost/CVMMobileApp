@@ -15,7 +15,9 @@ const compiled = ts.transpileModule(source, {
 
 const storage = new Map();
 let uploadedPayload;
-const runtimeConfig = { flags: { analyticsUploadEnabled: false } };
+let uploadedConfig;
+let sessionTokens = { accessToken: null };
+const runtimeConfig = { apiUrl: 'https://mobile.test', flags: { analyticsUploadEnabled: false } };
 const mockRequire = (moduleName) => {
   if (moduleName === './storage') return { platformStorage: {
     getItemAsync: async (key) => storage.get(key) ?? null,
@@ -23,8 +25,10 @@ const mockRequire = (moduleName) => {
     deleteItemAsync: async (key) => storage.delete(key),
   } };
   if (moduleName === './experiments') return { getExperimentAssignments: async () => ({}) };
-  if (moduleName === 'axios') return { post: async (_url, payload) => {
+  if (moduleName === './session') return { getStoredAuthTokens: async () => sessionTokens };
+  if (moduleName === 'axios') return { post: async (_url, payload, config) => {
     uploadedPayload = payload;
+    uploadedConfig = config;
     return { data: { accepted: payload.events.length } };
   } };
   if (moduleName === '../config/runtime') return { runtimeConfig };
@@ -71,12 +75,38 @@ test('analytics redaction safely handles cyclic property objects', () => {
 
 test('analytics sanitizes caller context before persisting a new event', async () => {
   storage.clear();
+  await analyticsModule.exports.setAnalyticsIdentity('+258841234567');
   await analyticsModule.exports.track('store_view', { item: 'safe' }, {
     screen: 'store', authorization: 'Bearer secret', client_secret: 'private',
   });
   const [event] = JSON.parse(storage.get('analytics_queue_v1'));
 
   assert.deepEqual(event.context, { screen: 'store' });
+  assert.notEqual(event.user_id, '+258841234567');
+});
+
+test('analytics upload requires a stored access token and preserves the queue while signed out', async () => {
+  storage.clear();
+  uploadedPayload = undefined;
+  sessionTokens = { accessToken: null };
+  storage.set('analytics_queue_v1', JSON.stringify([{ event_name: 'queued' }]));
+  runtimeConfig.flags.analyticsUploadEnabled = true;
+
+  const result = await analyticsModule.exports.flushToBackend();
+
+  assert.equal(uploadedPayload, undefined);
+  assert.equal(result.queue_depth, 1);
+  runtimeConfig.flags.analyticsUploadEnabled = false;
+});
+
+test('analytics discards queued events when the authenticated identity changes', async () => {
+  storage.clear();
+  await analyticsModule.exports.setAnalyticsIdentity('account-one');
+  await analyticsModule.exports.track('screen_view', { name: 'store' });
+
+  await analyticsModule.exports.setAnalyticsIdentity('account-two');
+
+  assert.equal(storage.get('analytics_queue_v1'), undefined);
 });
 
 test('legacy queued events are sanitized before export and backend upload', async () => {
@@ -93,9 +123,12 @@ test('legacy queued events are sanitized before export and backend upload', asyn
   assert.equal(storage.get('analytics_queue_v1').includes('old-secret'), false);
 
   runtimeConfig.flags.analyticsUploadEnabled = true;
+  sessionTokens = { accessToken: 'valid-access-token' };
   await analyticsModule.exports.flushToBackend();
   assert.equal(JSON.stringify(uploadedPayload).includes('old-token'), false);
   assert.equal(JSON.stringify(uploadedPayload).includes('old-key'), false);
   assert.equal(JSON.stringify(uploadedPayload).includes('old-secret'), false);
+  assert.equal(uploadedConfig.headers.Authorization, 'Bearer valid-access-token');
   runtimeConfig.flags.analyticsUploadEnabled = false;
+  sessionTokens = { accessToken: null };
 });

@@ -12,5 +12,8 @@ export const store = configureStore({
     getDefaultMiddleware().concat(apiSlice.middleware),
 });
 
+// Evict account-scoped query results whenever the authenticated session changes.
+export const resetApiCache = () => store.dispatch(apiSlice.util.resetApiState());
+
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;

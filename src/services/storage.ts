@@ -64,6 +64,7 @@ export const platformStorage = {
           return null;
         }
       }
+      if (runtimeConfig.profile === 'prod') return null;
       const store = await readFileStore();
       return store[key] ?? null;
     }
@@ -107,10 +108,16 @@ export const platformStorage = {
     if (SECURE_KEYS.has(key)) {
       try {
         await SecureStore.deleteItemAsync(key);
-      } catch (_error) {
+      } catch (error) {
+        if (runtimeConfig.profile === 'prod') throw error;
         // Best-effort clean-up: fall back to the file store below when native secure storage fails.
       }
       if (runtimeConfig.profile === 'prod') {
+        const store = await readFileStore();
+        if (Object.prototype.hasOwnProperty.call(store, key)) {
+          delete store[key];
+          await writeFileStore(store);
+        }
         return;
       }
     }

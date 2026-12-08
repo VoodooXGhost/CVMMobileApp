@@ -3,6 +3,7 @@ import { getExperimentAssignments } from './experiments';
 import axios from 'axios';
 import { runtimeConfig } from '../config/runtime';
 import { getHealthSnapshot } from './health';
+import { getStoredAuthTokens } from './session';
 
 export interface AnalyticsContext {
   screen?: string;
@@ -126,7 +127,14 @@ const resolveAssignments = async () => {
 export const getAssignments = async () => resolveAssignments();
 
 export const setAnalyticsIdentity = async (userId?: string | null) => {
-  identity = userId && userId.trim().length > 0 ? userId : 'anonymous';
+  const nextIdentity = userId && userId.trim().length > 0 ? userId : 'anonymous';
+  if (nextIdentity !== identity) {
+    // Never send offline events from one signed-in identity under another identity's token.
+    await platformStorage.deleteItemAsync(ANALYTICS_QUEUE_KEY);
+    sessionId = `session-${Date.now().toString(36)}`;
+    trackedImpressions = new Set<string>();
+  }
+  identity = nextIdentity;
   cachedAssignments = {};
 };
 
@@ -153,7 +161,8 @@ export const track = async (
   const event: AnalyticsEvent = {
     event_name: eventName,
     event_time: new Date().toISOString(),
-    user_id: identity,
+    // The backend replaces this marker with the authenticated JWT subject.
+    user_id: 'client',
     device_id: await getDeviceId(),
     session_id: sessionId,
     screen: context.screen || 'unknown',
@@ -176,7 +185,7 @@ export const flushLocal = async () => {
 };
 
 const analyticsEndpoint = () => {
-  const base = process.env.EXPO_PUBLIC_API_URL || '';
+  const base = runtimeConfig.apiUrl.replace(/\/+$/, '');
   return `${base}/api/v1/mobile/v1/analytics/events`;
 };
 
@@ -186,18 +195,24 @@ export const flushToBackend = async () => {
   }
 
   const queue = await safeParseQueue();
-  const attemptCount = Number((await platformStorage.getItemAsync(ANALYTICS_UPLOAD_ATTEMPT_COUNT_KEY)) || '0');
-  await platformStorage.setItemAsync(ANALYTICS_UPLOAD_ATTEMPT_COUNT_KEY, String(attemptCount + 1));
   if (queue.length === 0) {
     return { uploaded: 0, queue_depth: 0 };
   }
+  const { accessToken } = await getStoredAuthTokens();
+  if (!accessToken) {
+    return { uploaded: 0, queue_depth: queue.length };
+  }
+  const attemptCount = Number((await platformStorage.getItemAsync(ANALYTICS_UPLOAD_ATTEMPT_COUNT_KEY)) || '0');
+  await platformStorage.setItemAsync(ANALYTICS_UPLOAD_ATTEMPT_COUNT_KEY, String(attemptCount + 1));
 
   let uploaded = 0;
   const remaining = [...queue];
   try {
     while (remaining.length > 0) {
       const chunk = remaining.slice(0, BATCH_SIZE);
-      const response = await axios.post(analyticsEndpoint(), { events: chunk });
+      const response = await axios.post(analyticsEndpoint(), { events: chunk }, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
       const accepted = Number(response?.data?.accepted || 0);
       const duplicates = Number(response?.data?.duplicates || 0);
       const consumed = Math.min(chunk.length, accepted + duplicates);

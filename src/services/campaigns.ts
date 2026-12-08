@@ -248,13 +248,15 @@ export const shouldShowMarketplacePicks = (offers: unknown): offers is any[] =>
 export const getCampaignFeedState = ({
   isFetching,
   isError,
+  hasCachedData = false,
   itemCount,
 }: {
   isFetching: boolean;
   isError: boolean;
+  hasCachedData?: boolean;
   itemCount: number;
-}): 'loading' | 'error' | 'empty' | 'ready' => {
-  if (isError) return 'error';
+}): 'loading' | 'error' | 'empty' | 'ready' | 'stale' => {
+  if (isError) return hasCachedData ? 'stale' : 'error';
   if (isFetching && itemCount === 0) return 'loading';
   return itemCount > 0 ? 'ready' : 'empty';
 };
@@ -263,27 +265,31 @@ export const getCampaignFeedState = ({
 export const getMarketplaceFeedStates = ({
   campaignIsFetching,
   campaignIsError,
+  campaignHasCachedData = false,
   campaignCount,
   offersAreFetching,
   offersHaveError,
+  offersHaveCachedData = false,
   offerCount,
 }: {
   campaignIsFetching: boolean;
   campaignIsError: boolean;
+  campaignHasCachedData?: boolean;
   campaignCount: number;
   offersAreFetching: boolean;
   offersHaveError: boolean;
+  offersHaveCachedData?: boolean;
   offerCount: number;
 }) => ({
-  campaigns: getCampaignFeedState({ isFetching: campaignIsFetching, isError: campaignIsError, itemCount: campaignCount }),
-  offers: getCampaignFeedState({ isFetching: offersAreFetching, isError: offersHaveError, itemCount: offerCount }),
+  campaigns: getCampaignFeedState({ isFetching: campaignIsFetching, isError: campaignIsError, hasCachedData: campaignHasCachedData, itemCount: campaignCount }),
+  offers: getCampaignFeedState({ isFetching: offersAreFetching, isError: offersHaveError, hasCachedData: offersHaveCachedData, itemCount: offerCount }),
 });
 
 /** Avoid claiming there are no matches while any live feed is still loading or failing. */
 export const shouldShowMarketplaceCategoryEmpty = (
   activeCategory: string,
   filteredCounts: number[],
-  feedStates: Array<'loading' | 'error' | 'empty' | 'ready'>,
+  feedStates: Array<'loading' | 'error' | 'empty' | 'ready' | 'stale'>,
 ): boolean =>
   activeCategory !== 'all' &&
   filteredCounts.every((count) => count === 0) &&
@@ -616,6 +622,29 @@ export const normalizeInformationOnlyServices = (raw: any) => {
 export const resolveCustomerMarketplaceOffers = (raw: any, hasError = false) =>
   hasError ? [] : normalizeCustomerMarketplaceOffers(raw);
 
+/** Keep cached customer terms visible during outages without preserving executable actions. */
+export const makeCustomerItemsReadOnly = <T extends Record<string, any>>(items: T[]): T[] =>
+  items.map((item) => {
+    const { customer_action: _customerAction, ...displayFields } = item;
+    return {
+      ...displayFields,
+      customer_action_enabled: false,
+      action_type: 'none',
+      action_payload: {},
+      customer_action: undefined,
+      is_purchasable: false,
+      purchase_package_ref: undefined,
+      purchase_amount: undefined,
+    } as unknown as T;
+  });
+
+/** A cached feed remains non-actionable until a refresh has completed successfully. */
+export const shouldTreatCustomerFeedAsStale = (
+  hasCachedData: boolean,
+  isFetching: boolean,
+  isError: boolean,
+): boolean => hasCachedData && (isFetching || isError);
+
 /** Category identity is independent of its localized label. */
 export const filterCustomerItemsByCategory = <T extends { category?: string }>(items: T[], categoryKey: string): T[] =>
   categoryKey === 'all'
@@ -669,6 +698,15 @@ export const loadCampaignCache = async () => {
 
 export const saveCampaignCache = async (feed: any) => {
   await platformStorage.setItemAsync(CAMPAIGN_CACHE_KEY, JSON.stringify(feed));
+};
+
+/** Remove device-global campaign state when the authenticated customer changes. */
+export const clearCampaignAccountState = async () => {
+  await Promise.all([
+    platformStorage.deleteItemAsync(CAMPAIGN_CACHE_KEY),
+    platformStorage.deleteItemAsync(CAMPAIGN_FAVORITES_KEY),
+    platformStorage.deleteItemAsync(CAMPAIGN_STATUS_KEY),
+  ]);
 };
 
 export const loadCampaignFavorites = async (): Promise<Record<string, boolean>> => {

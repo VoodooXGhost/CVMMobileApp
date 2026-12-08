@@ -23,6 +23,8 @@ import {
   translateCampaignCategory,
   normalizeOfferAsCampaignItem,
   unwrapMarketplacePayload,
+  makeCustomerItemsReadOnly,
+  shouldTreatCustomerFeedAsStale,
   loadCampaignFavorites,
   saveCampaignFavorites,
 } from '../services/campaigns';
@@ -53,23 +55,39 @@ const MarketplaceScreen = () => {
 
   const campaignPayload = unwrapMarketplacePayload(campaignFeed);
   const packageCatalogPayload = unwrapMarketplacePayload(packageCatalog);
-  const safeOffers = resolveCustomerMarketplaceOffers(marketplaceData, Boolean(offersHaveError));
-  const safeCampaigns: CampaignItem[] = getNormalizedCampaignItems(campaignPayload, Boolean(campaignsHaveError));
+  const safeOffers = resolveCustomerMarketplaceOffers(marketplaceData);
+  const safeCampaigns: CampaignItem[] = getNormalizedCampaignItems(campaignPayload);
   // The API slice returns the sanitized catalogue; do not normalize twice and drop stable package refs.
-  const safePackages = packagesHaveError ? [] : Array.isArray(packageCatalogPayload?.packages) ? packageCatalogPayload.packages : [];
-  const safeServices = packagesHaveError ? [] : Array.isArray(packageCatalogPayload?.services) ? packageCatalogPayload.services : [];
+  const safePackages = Array.isArray(packageCatalogPayload?.packages) ? packageCatalogPayload.packages : [];
+  const safeServices = Array.isArray(packageCatalogPayload?.services) ? packageCatalogPayload.services : [];
+  const staleCampaigns = shouldTreatCustomerFeedAsStale(
+    Boolean(campaignFeed), campaignsAreFetching || campaignsAreLoading, Boolean(campaignsHaveError),
+  );
+  const staleOffers = shouldTreatCustomerFeedAsStale(
+    Boolean(marketplaceData), offersAreFetching || offersAreLoading, Boolean(offersHaveError),
+  );
+  const stalePackages = shouldTreatCustomerFeedAsStale(
+    Boolean(packageCatalog), packagesAreFetching || packagesAreLoading, Boolean(packagesHaveError),
+  );
+  const hasStaleFeed = staleCampaigns || staleOffers || stalePackages;
+  const displayCampaigns = staleCampaigns ? makeCustomerItemsReadOnly(safeCampaigns) : safeCampaigns;
+  const displayOffers = staleOffers ? makeCustomerItemsReadOnly(safeOffers) : safeOffers;
+  const displayPackages = stalePackages ? makeCustomerItemsReadOnly(safePackages) : safePackages;
   const packageFeedState = getCampaignFeedState({
     isFetching: packagesAreFetching || packagesAreLoading,
     isError: Boolean(packagesHaveError),
-    itemCount: safePackages.length,
+    hasCachedData: Boolean(packageCatalog),
+    itemCount: displayPackages.length,
   });
   const feedStates = getMarketplaceFeedStates({
     campaignIsFetching: campaignsAreFetching || campaignsAreLoading,
     campaignIsError: Boolean(campaignsHaveError),
-    campaignCount: safeCampaigns.length,
+    campaignHasCachedData: Boolean(campaignFeed),
+    campaignCount: displayCampaigns.length,
     offersAreFetching: offersAreFetching || offersAreLoading,
     offersHaveError: Boolean(offersHaveError),
-    offerCount: safeOffers.length,
+    offersHaveCachedData: Boolean(marketplaceData),
+    offerCount: displayOffers.length,
   });
   const visibleCategories = Array.from(new Set([
     ...safeOffers.map((offer) => offer.category),
@@ -132,13 +150,14 @@ const MarketplaceScreen = () => {
     : (width - spacing.md * 2 - spacing.md) / 2;
 
   // Filter content based on active category
-  const filteredOffers = filterCustomerItemsByCategory(safeOffers, activeCategory);
-  const filteredCampaigns = filterCustomerItemsByCategory(safeCampaigns, activeCategory);
-  const filteredPackages = filterCustomerItemsByCategory(safePackages, activeCategory);
+  const filteredOffers = filterCustomerItemsByCategory(displayOffers, activeCategory);
+  const filteredCampaigns = filterCustomerItemsByCategory(displayCampaigns, activeCategory);
+  const filteredPackages = filterCustomerItemsByCategory(displayPackages, activeCategory);
   const filteredServices = filterCustomerItemsByCategory(safeServices, activeCategory);
   const servicesFeedState = getCampaignFeedState({
     isFetching: packagesAreFetching || packagesAreLoading,
     isError: Boolean(packagesHaveError),
+    hasCachedData: Boolean(packageCatalog),
     itemCount: safeServices.length,
   });
 
@@ -152,6 +171,17 @@ const MarketplaceScreen = () => {
         <Text style={{ fontSize: ss(14) }} className="font-body text-on-surface-variant mb-lg">
           {t('marketplace.subtitle', 'Explore Tmcel campaigns, account offers and public packages.')}
         </Text>
+
+        {hasStaleFeed && (
+          <View accessibilityRole="alert" className="mb-lg rounded-xl border border-outline-variant bg-surface-container-lowest p-md">
+            <Text style={{ fontSize: ss(14) }} className="font-label font-bold text-on-surface">
+              {t('marketplace.staleReadOnly', 'Connection unavailable. Showing previously loaded items that may be out of date. Activation is disabled until refresh succeeds.')}
+            </Text>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('common.retry', 'Retry')} style={{ minHeight: 48, justifyContent: 'center' }} onPress={refreshFeeds} className="mt-xs self-start rounded-full bg-primary px-lg">
+              <Text className="font-label font-bold text-white">{t('common.retry', 'Retry')}</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* Categories come only from the live, customer-safe CVM feed. */}
         {visibleCategories.length > 0 && (
@@ -321,7 +351,7 @@ const MarketplaceScreen = () => {
                     <TouchableOpacity
                       accessibilityRole="button"
                       accessibilityLabel={buildMarketplaceOfferAccessibilityLabel({
-                        actionLabel: product.customer_action_enabled ? (product.cta_label || t('campaign.continueViaTmcel', 'Continue via Tmcel')) : t('campaign.viewDetails', 'View Details'),
+                        actionLabel: t('campaign.viewDetails', 'View Details'),
                         title: product.title,
                         benefit: product.benefit,
                         price: product.price,
@@ -334,7 +364,7 @@ const MarketplaceScreen = () => {
                       className="bg-primary rounded-lg justify-center items-center active:bg-primary-container"
                     >
                       <Text style={{ fontSize: ss(12) }} className="font-black text-white">
-                          {product.customer_action_enabled ? (product.cta_label || t('campaign.continueViaTmcel', 'Continue via Tmcel')) : t('campaign.viewDetails', 'View Details')}
+                          {t('campaign.viewDetails', 'View Details')}
                       </Text>
                     </TouchableOpacity>
                   </View>

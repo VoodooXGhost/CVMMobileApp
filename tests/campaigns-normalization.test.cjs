@@ -41,6 +41,8 @@ const {
   shouldShowMarketplacePicks,
   getCampaignFeedState,
   getMarketplaceFeedStates,
+  makeCustomerItemsReadOnly,
+  shouldTreatCustomerFeedAsStale,
   shouldShowMarketplaceCategoryEmpty,
   CUSTOMER_CAMPAIGNS_FEED_PATHS,
   CUSTOMER_OFFERS_FEED_PATHS,
@@ -191,9 +193,42 @@ test('Marketplace wires campaign bookmarks to persisted local favorite state', (
 
 test('campaign feed state prioritizes a connection error over stale cached items', () => {
   assert.equal(getCampaignFeedState({ isFetching: false, isError: true, itemCount: 2 }), 'error');
+  assert.equal(getCampaignFeedState({ isFetching: false, isError: true, hasCachedData: true, itemCount: 2 }), 'stale');
   assert.equal(getCampaignFeedState({ isFetching: true, isError: false, itemCount: 0 }), 'loading');
   assert.equal(getCampaignFeedState({ isFetching: false, isError: false, itemCount: 0 }), 'empty');
   assert.equal(getCampaignFeedState({ isFetching: false, isError: false, itemCount: 2 }), 'ready');
+});
+
+test('stale customer items retain display terms but cannot start an activation action', () => {
+  const stale = makeCustomerItemsReadOnly([{
+    id: 'offer-1', title: 'Source offer', customer_action_enabled: true,
+    action_type: 'ussd', action_payload: { ussd: '*123#' },
+    customer_action: { enabled: true, payload: { ussd: '*123#' } },
+    is_purchasable: true, purchase_package_ref: 'pkg-1', purchase_amount: 10,
+  }]);
+
+  assert.equal(stale[0].title, 'Source offer');
+  assert.equal(stale[0].customer_action_enabled, false);
+  assert.equal(stale[0].action_type, 'none');
+  assert.deepEqual(stale[0].action_payload, {});
+  assert.equal(stale[0].customer_action, undefined);
+  assert.equal(stale[0].is_purchasable, false);
+  assert.equal(stale[0].purchase_package_ref, undefined);
+});
+
+test('cached customer items stay read-only for the entire retry and re-enable only after success', () => {
+  assert.equal(shouldTreatCustomerFeedAsStale(true, true, false), true);
+  assert.equal(shouldTreatCustomerFeedAsStale(true, false, true), true);
+  assert.equal(shouldTreatCustomerFeedAsStale(true, false, false), false);
+  assert.equal(shouldTreatCustomerFeedAsStale(false, true, false), false);
+});
+
+test('Marketplace renders cached feeds as stale and read-only after a refresh error', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
+  assert.match(source, /campaignHasCachedData:\s*Boolean\(campaignFeed\)/);
+  assert.match(source, /offersHaveCachedData:\s*Boolean\(marketplaceData\)/);
+  assert.match(source, /makeCustomerItemsReadOnly/);
+  assert.match(source, /marketplace\.staleReadOnly/);
 });
 
 test('marketplace reports campaign loading and failure independently of offer success', () => {
@@ -812,7 +847,7 @@ test('keeps API-normalized campaigns available to screens without filtering them
   const homeSource = fs.readFileSync(path.join(__dirname, '../src/screens/HomeScreen.tsx'), 'utf8');
   const marketplaceSource = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
   assert.match(homeSource, /getNormalizedCampaignItems\(campaignResponse, Boolean\(campaignError\)\)/);
-  assert.match(marketplaceSource, /getNormalizedCampaignItems\(campaignPayload, Boolean\(campaignsHaveError\)\)/);
+  assert.match(marketplaceSource, /getNormalizedCampaignItems\(campaignPayload\)/);
   assert.doesNotMatch(homeSource, /normalizeCampaignFeed\(campaignResponse/);
   assert.doesNotMatch(marketplaceSource, /normalizeCampaignFeed\(\{/);
 });

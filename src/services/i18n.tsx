@@ -164,6 +164,7 @@ const translations = {
     marketplace: {
       title: 'Marketplace',
       subtitle: 'Explore Tmcel campaigns, account offers and public packages.',
+      staleReadOnly: 'Connection unavailable. Showing previously loaded items that may be out of date. Activation is disabled until refresh succeeds.',
       categoryEmpty: 'No items are available in this category right now.',
       viewAllCategories: 'View all categories',
       loadError: 'Error loading marketplace. Please try again.',
@@ -556,6 +557,7 @@ const translations = {
       categoryEmpty: 'Não há itens disponíveis nesta categoria neste momento.',
       viewAllCategories: 'Ver todas as categorias',
       subtitle: 'Explore campanhas, ofertas da sua conta e pacotes públicos da Tmcel.',
+      staleReadOnly: 'Sem ligação. A mostrar itens carregados anteriormente, que podem estar desatualizados. A ativação fica desativada até à atualização.',
       loadError: 'Erro ao carregar mercado. Tente novamente.',
       emptyTitle: 'Não há ofertas ativas neste momento',
       emptyBody: 'As novas ofertas para clientes e campanhas em curso da Tmcel aparecerão aqui.',
