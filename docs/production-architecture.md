@@ -360,3 +360,26 @@
 - Verification: `npm run ci:check` passes 115 tests, including the new
   accessibility regressions; `git diff --check` passes. Device/TalkBack
   verification remains unavailable in the current BlueStacks session.
+
+## Android Release Configuration and Preview Smoke Build (8 December 2026)
+
+- The Android native directory is gitignored/generated. The local generated
+  Gradle config and manifest were stale relative to `app.json` (version
+  `1.0.0`/code `1`, debug release signing, and blocked permissions in the
+  merged manifest). I corrected this local generated tree for a smoke build;
+  those generated-file edits are not part of the tracked source commit. The
+  approved release helper instead regenerates native files from `app.json` and
+  injects a managed Play upload key in its temporary build directory.
+- The standalone `.preview` variant uses a distinct package ID so it cannot
+  replace the Play installation. Verified its rebuilt APK metadata (package
+  `mz.tmcel.superapp.preview`, version `1.0.2-preview`, code `10`) and confirmed
+  those four permissions are absent from its packaged manifest.
+- `assemblePreview` succeeded and the preview APK installed on connected
+  BlueStacks. The app process reached `MainActivity` and React Native logged
+  `Running "main"` with no fatal exception. The emulator's System UI remains
+  unresponsive in the foreground, so visual/login/Marketplace interaction could
+  not be completed. This is not a Play-distributed build.
+- Release-signing validation was exercised with the Android SDK configured; it
+  failed closed for the absent managed upload-key inputs, as intended. The
+  current host still has no keystore credentials, and no Play AAB was produced
+  or uploaded. Full CI passes 115 tests; `git diff --check` passes.
