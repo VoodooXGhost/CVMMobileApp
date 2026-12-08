@@ -24,8 +24,8 @@ export default function CampaignDetailModal({ visible, onClose, campaign, onCust
   const hasCustomerAction = campaign.customer_action_enabled && campaign.action_type === 'ussd' && Boolean(onCustomerAction);
 
   return (
-    <Modal visible={visible} animationType="slide" transparent>
-      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <View accessibilityViewIsModal style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
         <View style={{ backgroundColor: Colors.surface, borderTopLeftRadius: ss(24), borderTopRightRadius: ss(24), padding: ss(24), maxHeight: '86%' }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: ss(20) }}>
             <Text style={{ fontSize: ss(18), fontWeight: '700', color: Colors.primary }}>
@@ -47,7 +47,7 @@ export default function CampaignDetailModal({ visible, onClose, campaign, onCust
             </Text>
 
             {campaign.summary ? (
-              <Text style={{ fontSize: ss(14), color: Colors.on_surface, marginBottom: ss(16), lineHeight: ss(20) }}>
+              <Text style={{ fontSize: ss(14), color: Colors.on_surface, marginBottom: ss(16) }}>
                 {campaign.summary}
               </Text>
             ) : null}
@@ -118,7 +118,7 @@ export default function CampaignDetailModal({ visible, onClose, campaign, onCust
                 <Text style={{ fontSize: ss(12), fontWeight: '600', color: Colors.on_surface_variant }}>
                   {t('campaign.menuInstructions', 'Phone menu instructions')}
                 </Text>
-                <Text style={{ fontSize: ss(13), fontWeight: '600', color: Colors.primary, lineHeight: ss(18) }}>
+                <Text style={{ fontSize: ss(13), fontWeight: '600', color: Colors.primary }}>
                   {campaign.menu_instructions}
                 </Text>
               </View>

@@ -87,6 +87,19 @@ test('Marketplace shows an explicit empty state at the package jump target', () 
   assert.match(translations, /packagesEmpty:\s*'Não há pacotes públicos da Tmcel disponíveis neste momento\.'/);
 });
 
+test('Marketplace announces campaign and offer load errors to assistive technology', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
+  assert.match(source, /feedStates\.campaigns === 'error' \? \(\s*<View accessibilityRole="alert"/s);
+  assert.match(source, /feedStates\.offers === 'error' \? \(\s*<View accessibilityRole="alert"/s);
+});
+
+test('campaign details modal supports Android Back and scalable body copy', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../src/components/CampaignDetailModal.tsx'), 'utf8');
+  assert.match(source, /<Modal visible=\{visible\}[^>]*onRequestClose=\{onClose\}/);
+  assert.match(source, /<View accessibilityViewIsModal/);
+  assert.doesNotMatch(source, /lineHeight: ss\(/);
+});
+
 test('Home distinguishes an empty saved-campaign filter from an empty live feed', () => {
   const source = fs.readFileSync(path.join(__dirname, '../src/screens/HomeScreen.tsx'), 'utf8');
   assert.match(source, /campaignFilter === 'saved'[\s\S]*campaignSavedEmpty/);

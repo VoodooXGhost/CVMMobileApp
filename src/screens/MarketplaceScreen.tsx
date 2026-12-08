@@ -239,7 +239,7 @@ const MarketplaceScreen = () => {
               {t('marketplace.campaigns', 'Campaigns & Deals')}
             </Text>
             {feedStates.campaigns === 'error' ? (
-              <View className="items-center rounded-xl border border-outline-variant bg-surface-container-lowest p-md">
+              <View accessibilityRole="alert" className="items-center rounded-xl border border-outline-variant bg-surface-container-lowest p-md">
                 <Text className="font-body text-[14px] text-on-surface text-center">
                   {t('marketplace.campaignsLoadError', 'Campaigns could not be loaded. Check your connection and try again.')}
                 </Text>
@@ -283,7 +283,7 @@ const MarketplaceScreen = () => {
               {t('marketplace.featuredOffers', 'Featured Offers')}
             </Text>
             {feedStates.offers === 'error' ? (
-              <View className="items-center rounded-xl border border-outline-variant bg-surface-container-lowest p-md">
+              <View accessibilityRole="alert" className="items-center rounded-xl border border-outline-variant bg-surface-container-lowest p-md">
                 <Text className="font-body text-[14px] text-on-surface text-center">
                   {t('marketplace.offersLoadError', 'Offers could not be loaded. Please try again.')}
                 </Text>

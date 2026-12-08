@@ -350,3 +350,13 @@
   card regression; `git diff --check` passes. This source verification does not
   change the unresolved API deployment, authenticated UAT, Play signing, or
   campaign approval/dispatch gates above.
+
+## Marketplace Accessibility Follow-up (8 December 2026)
+
+- Campaign and offer transport failures are now exposed as accessibility alerts.
+  The campaign details modal supports Android Back, isolates the modal from
+  background accessibility navigation, and no longer fixes multiline body
+  line-height against the user's system text scale.
+- Verification: `npm run ci:check` passes 115 tests, including the new
+  accessibility regressions; `git diff --check` passes. Device/TalkBack
+  verification remains unavailable in the current BlueStacks session.
