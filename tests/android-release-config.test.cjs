@@ -4,6 +4,7 @@ const path = require('node:path');
 const test = require('node:test');
 
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, '../app.json'), 'utf8')).expo;
+const releaseScript = fs.readFileSync(path.join(__dirname, '../../scripts/build_android_aab_release.sh'), 'utf8');
 
 test('Android release excludes unused elevated and external-storage permissions', () => {
   assert.equal(config.version, '1.0.1');
@@ -20,4 +21,10 @@ test('Android release excludes unused elevated and external-storage permissions'
 
   const cameraPlugin = config.plugins.find((plugin) => Array.isArray(plugin) && plugin[0] === 'expo-camera');
   assert.equal(cameraPlugin?.[1]?.recordAudioAndroid, false);
+});
+
+test('Play release defaults its version code from the app configuration', () => {
+  assert.match(releaseScript, /APP_VERSION_CODE=.*expo\.android\.versionCode/);
+  assert.match(releaseScript, /TMCEL_PLAY_VERSION_CODE:-\$APP_VERSION_CODE/);
+  assert.doesNotMatch(releaseScript, /TMCEL_PLAY_VERSION_CODE:-2/);
 });

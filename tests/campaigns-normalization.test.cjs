@@ -698,6 +698,15 @@ test('airtime purchase controls expose field labels and selected state to assist
   assert.match(selectorSource, /accessibilityRole="button"[\s\S]*accessibilityState=\{\{ selected: isSelected, disabled: prov\.disabled \}\}/);
 });
 
+test('mobile login diagnostics never log a full MSISDN and use the actual runtime platform', () => {
+  const authSource = fs.readFileSync(path.join(__dirname, '../src/services/auth.context.tsx'), 'utf8');
+
+  const loginDiagnostic = authSource.match(/console\.warn\('\[mobile\] login request start',\s*\{([^}]*)\}\);/);
+  assert.ok(loginDiagnostic, 'login-start diagnostic remains available');
+  assert.doesNotMatch(loginDiagnostic[1], /msisdn/i);
+  assert.match(authSource, /platform:\s*Platform\.OS/);
+});
+
 test('campaign metadata contrast does not apply low-contrast opacity', () => {
   const homeSource = fs.readFileSync(path.join(__dirname, '../src/screens/HomeScreen.tsx'), 'utf8');
   const accountSource = fs.readFileSync(path.join(__dirname, '../src/screens/AccountScreen.tsx'), 'utf8');

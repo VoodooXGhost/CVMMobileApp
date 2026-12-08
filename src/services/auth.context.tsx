@@ -1,5 +1,5 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import axios from 'axios';
 import { getZeroRateRequestHeaders, runtimeConfig } from '../config/runtime';
 import { flushToBackend, setAnalyticsIdentity, track } from './analytics';
@@ -225,7 +225,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       console.warn('[mobile] login request start', {
         apiUrl: API_URL,
-        msisdn: cleanMsisdn,
         deviceId,
       });
 
@@ -237,7 +236,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           msisdn: cleanMsisdn,
           pin: cleanPin,
           device_id: deviceId,
-          platform: 'android',
+          platform: Platform.OS,
         },
         {
           timeout: 10000,
