@@ -1,5 +1,40 @@
 # Tmcel Mobile App Production Architecture
 
+## Play Internal Testing Check (8 December 2026)
+
+- Play Console still serves internal version code `4` (`1.0.0`), released on
+  24 November. The existing tester opt-in link is
+  `https://play.google.com/apps/internaltest/4699236682598780879`; the signed-in
+  Google account is confirmed as an opted-in tester. This link currently serves
+  the older version, not the latest source changes.
+- BlueStacks has package `mz.tmcel.superapp` version code `4`, installed on
+  3 December. Its visible Home screen showed `160.00 MT` airtime and `4.2 GB`
+  data, no campaigns, and an empty Marketplace Picks area. These displayed
+  balances were not validated against a carrier API in this pass. The Store
+  navigation did not respond to the attempted UI tap. This is a v4 baseline,
+  not current-source Play acceptance evidence.
+- Built current-source Play candidate version code `6` at
+  `builds/tmcel-play-6.aab` with production runtime profile, HTTPS origin
+  `https://apigw2.tmcel.mz`, target SDK `36`, and cleartext traffic disabled.
+  Gradle completed successfully and `jarsigner -verify` passed. Bundle SHA-256:
+  `57967fcb53df4ceebfbe0d8e9dfdbee82be7c9e6c92ec0fd52bb69a27a2ea0a9`.
+  Upload certificate SHA-256 matches the registered certificate:
+  `CC:6F:B2:59:4F:42:A0:54:80:E2:49:14:52:5B:94:A8:E6:A4:0F:1F:44:BB:07:79:9F:FB:FC:2A:B6:0F:D5:B1`.
+  This is locally built and signed, not uploaded or published.
+- The Play Console still displays `Declare your trader status`. No declaration
+  was submitted. The v6 candidate is not uploaded because the CVM test hold
+  remains unlifted and the production package catalogue/action-attempt routes
+  are not available.
+- Read-only CVM checks returned HTTP `200` for `/api/v1/health`, `404` for
+  `/api/v1/mobile/v1/catalog/packages`, `404` for the checked campaign
+  action-attempt route, and `401` for the authenticated campaign feed. The
+  probe route's VPN provenance was not independently established; do not treat
+  health success as off-VPN mobile API validation. A 1 December Tmcel email
+  paused CVM testing; the 8 December response only proposed a meeting to select
+  a campaign and next steps, not a lift of that hold.
+- No CVM or campaign records were changed, no campaign was scheduled or
+  activated, and no purchase, charge, or USSD action was initiated.
+
 ## Play Internal Test and Offer Feed Readiness (3 December 2026)
 
 ### Customer UI and data-integrity review (4 December 2026)
@@ -46,7 +81,7 @@
   All 88 bundled native libraries passed the ELF load-segment 16 KB alignment
   check; a generated universal APK passed `zipalign -c -P 16 4`. This is a
   locally verified candidate, not uploaded or rolled out to Play.
-- The public endpoint `https://apigw2.tmcel.mz/api/v1/health` currently returns
+- Historical public endpoint check (4 December): `https://apigw2.tmcel.mz/api/v1/health` returned
   HTTP `403` from the public WAF with certificate verification successful.
   The direct WAF probe used the physical `en0` route, not the internal `utun4`
   VPN route. This does not establish off-VPN app readiness. Do not bypass TLS,
