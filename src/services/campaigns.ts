@@ -522,6 +522,8 @@ export const normalizeCustomerBundleCatalog = (raw: any) => {
   const packages = Array.isArray(source.packages) ? source.packages : [];
 
   return normalizeCustomerOffers(packages)
+    // Catalogue entries can be audience-scoped; unknown eligibility is not public approval.
+    .filter((item) => normalizeEligibility(item) === true)
     .filter((item) => {
       const id = item?.offer_id ?? (Number.isSafeInteger(Number(item?.id)) ? item?.id : null);
       const packageRef = item?.package_ref ?? item?.packageRef;

@@ -5,7 +5,7 @@
  * honour the OS user-configured text scaling/accessibility settings.
  */
 
-import { useWindowDimensions, PixelRatio } from 'react-native';
+import { useWindowDimensions } from 'react-native';
 
 // Base dimensions from the canonical mobile design reference (typically iPhone 13/14 or typical 390dp x 844dp phone screen)
 const BASE_WIDTH = 390;
@@ -31,15 +31,10 @@ export const useResponsiveScale = () => {
   };
 
   /**
-   * Scaled Size (sp equivalent) for typography
-   * Multiplies the proportional scale value by the user's system font scale multiplier.
-   *
-   * Crucial for accessibility to ensure text scales dynamically when the user selects larger font sizes.
+   * Responsive typography size. React Native Text applies the OS font scale once.
    */
   const ss = (size: number): number => {
-    const proportional = rs(size);
-    const systemFontScale = PixelRatio.getFontScale();
-    return proportional * systemFontScale;
+    return rs(size);
   };
 
   return {
@@ -61,5 +56,5 @@ const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 export const staticScale = {
   rs: (size: number) => (screenWidth / BASE_WIDTH) * size,
   vs: (size: number) => (screenHeight / BASE_HEIGHT) * size,
-  ss: (size: number) => ((screenWidth / BASE_WIDTH) * size) * PixelRatio.getFontScale(),
+  ss: (size: number) => (screenWidth / BASE_WIDTH) * size,
 };

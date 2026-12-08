@@ -84,7 +84,7 @@ export default function CampaignCard({ campaign, onPressAction, onToggleSave }: 
       {/* Footer Row */}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         {campaign.expiry ? (
-          <Text style={{ fontSize: ss(11), color: Colors.on_surface_variant, opacity: 0.6 }}>
+          <Text style={{ fontSize: ss(11), color: Colors.on_surface_variant }}>
             {t('campaign.expiresShort', 'Expires')}: {formatCampaignExpiry(campaign.expiry, language)}
           </Text>
         ) : <View />}

@@ -127,7 +127,9 @@ const MarketplaceScreen = () => {
     setSelectedCampaign(normalizeOfferAsCampaignItem(product));
   };
 
-  const cardWidth = (width - spacing.md * 2 - spacing.md) / 2;
+  const cardWidth = width <= 360
+    ? width - spacing.md * 2
+    : (width - spacing.md * 2 - spacing.md) / 2;
 
   // Filter content based on active category
   const filteredOffers = filterCustomerItemsByCategory(safeOffers, activeCategory);
@@ -146,8 +148,8 @@ const MarketplaceScreen = () => {
         <View className="mb-sm">
           <Image source={require('../../TmcelLogo.png')} style={{ width: layout.logoWidth, height: layout.logoHeight, alignSelf: 'flex-start' }} resizeMode="contain" />
         </View>
-        <Text style={{ fontSize: ss(24) }} className="font-headline font-bold text-on-surface">{t('marketplace.title', 'Marketplace')}</Text>
-        <Text style={{ fontSize: ss(14) }} className="font-body text-on-surface-variant mb-lg opacity-70">
+        <Text accessibilityRole="header" style={{ fontSize: ss(24) }} className="font-headline font-bold text-on-surface">{t('marketplace.title', 'Marketplace')}</Text>
+        <Text style={{ fontSize: ss(14) }} className="font-body text-on-surface-variant mb-lg">
           {t('marketplace.subtitle', 'Explore Tmcel campaigns, account offers and public packages.')}
         </Text>
 
@@ -200,7 +202,7 @@ const MarketplaceScreen = () => {
         {/* Campaigns Feed Section (from CVM) */}
         {(feedStates.campaigns === 'error' || feedStates.campaigns === 'loading' || filteredCampaigns.length > 0) && (
           <View className="mb-lg">
-            <Text style={{ fontSize: ss(18) }} className="font-title font-bold text-on-surface mb-md">
+            <Text accessibilityRole="header" style={{ fontSize: ss(18) }} className="font-title font-bold text-on-surface mb-md">
               {t('marketplace.campaigns', 'Campaigns & Deals')}
             </Text>
             {feedStates.campaigns === 'error' ? (
@@ -244,7 +246,7 @@ const MarketplaceScreen = () => {
         {/* Featured/Shop Offers Section */}
         {(feedStates.offers === 'error' || feedStates.offers === 'loading' || filteredOffers.length > 0) && (
           <View>
-            <Text style={{ fontSize: ss(18) }} className="font-title font-bold text-on-surface mb-md">
+            <Text accessibilityRole="header" style={{ fontSize: ss(18) }} className="font-title font-bold text-on-surface mb-md">
               {t('marketplace.featuredOffers', 'Featured Offers')}
             </Text>
             {feedStates.offers === 'error' ? (
@@ -290,12 +292,12 @@ const MarketplaceScreen = () => {
                   </View>
 
                   <View>
-                    <Text style={{ fontSize: ss(13) }} className="font-title font-black text-on-surface mb-1" numberOfLines={2}>
+                    <Text style={{ fontSize: ss(13) }} className="font-title font-black text-on-surface mb-1">
                       {product.title}
                     </Text>
                     {product.discount_pct && (
                       <Text style={{ fontSize: ss(11) }} className="text-secondary font-bold mb-2">
-                        {product.discount_pct}% OFF
+                        {product.discount_pct}% {t('marketplace.discountSuffix', 'OFF')}
                       </Text>
                     )}
                     <Text style={{ fontSize: ss(14) }} className="font-display font-black text-on-surface mb-md">
@@ -345,7 +347,7 @@ const MarketplaceScreen = () => {
         {/* The public catalogue is a separate CVM feed from targeted campaigns and offers. */}
         {(packageFeedState === 'error' || packageFeedState === 'loading' || packageFeedState === 'empty' || filteredPackages.length > 0) && (
           <View onLayout={(event) => setPackageSectionY(event.nativeEvent.layout.y)} className="mb-lg">
-            <Text style={{ fontSize: ss(18) }} className="font-title font-bold text-on-surface mb-md">
+            <Text accessibilityRole="header" style={{ fontSize: ss(18) }} className="font-title font-bold text-on-surface mb-md">
               {t('marketplace.storePackages', 'Packages')}
             </Text>
             {packageFeedState === 'error' ? (
@@ -422,7 +424,7 @@ const MarketplaceScreen = () => {
 
         {(servicesFeedState === 'error' && packageFeedState !== 'error' || servicesFeedState === 'loading' || servicesFeedState === 'empty' || filteredServices.length > 0) && (
           <View className="mb-lg">
-            <Text style={{ fontSize: ss(18) }} className="font-title font-bold text-on-surface mb-md">
+            <Text accessibilityRole="header" style={{ fontSize: ss(18) }} className="font-title font-bold text-on-surface mb-md">
               {t('marketplace.informationServices', 'Helpful Tmcel services')}
             </Text>
             {servicesFeedState === 'error' && packageFeedState !== 'error' ? (

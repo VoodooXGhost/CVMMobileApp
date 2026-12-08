@@ -305,6 +305,19 @@ test('Store package catalog keeps only explicit active, visible, eligible CVM pa
           visible_to_mobile: true,
           customer_eligible: false,
         },
+        {
+          id: 45,
+          offer_id: 45,
+          package_ref: 'tmcel:restricted:unknown-eligibility',
+          title: 'Eligibility not supplied',
+          description: 'Audience must be confirmed',
+          benefit: '1 GB',
+          validity: '1 day',
+          price: 20,
+          currency: 'MZN',
+          status: 'active',
+          visible_to_mobile: true,
+        },
       ],
     },
   });
@@ -351,7 +364,7 @@ test('information-only service normalization is separate and rejects any enabled
               summary: 'O Tomalá é um serviço que lhe permite enviar parte do seu crédito para quem não tenha.',
               channel_instructions: [
                 { channel: 'USSD', instruction: 'Digite no seu telemóvel *123# e escolha a opção Tomalá.' },
-                { channel: 'SMS', instruction: 'No celular escreva a mensagem: 333 <número do destinatário> <valor do crédito> e envie para 082.' },
+                { channel: 'SMS', instruction: 'No celular escreva separando com espaço cada item da mensagem, com o seguinte formato: 333 <número do destinatário> <valor do crédito> e envie para o número 082.' },
               ],
               debit_note: 'Todas as transferências serão descontadas no crédito principal de quem partilha.',
             },
@@ -373,6 +386,8 @@ test('information-only service normalization is separate and rejects any enabled
   };
   const services = normalizeInformationOnlyServices(payload);
   assert.equal(services.length, 1);
+  assert.equal(services[0].localizations['pt-MZ'].channel_instructions.sms,
+    'No celular escreva separando com espaço cada item da mensagem, com o seguinte formato: 333 <número do destinatário> <valor do crédito> e envie para o número 082.');
   assert.equal(services[0].title, 'Tomalá');
   assert.equal(services[0].id, 'tmcel:tomala:credit-transfer');
   assert.deepEqual(services[0].limits, { per_transfer_min: 1, per_transfer_max: 100, daily_max: 500, monthly_max: 1500 });
@@ -445,6 +460,35 @@ test('Marketplace Portuguese copy uses standard accents and the promo badge rema
   assert.match(translations, /smsInstructions: 'Instruções por SMS'/);
   assert.match(translations, /debitNote: 'Informação sobre débito'/);
   assert.match(translations, /unavailable: 'Indisponível'/);
+});
+
+test('Marketplace accessibility avoids double font scaling, clipped titles, and low-contrast labels', () => {
+  const screen = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
+  const campaignCard = fs.readFileSync(path.join(__dirname, '../src/components/CampaignCard.tsx'), 'utf8');
+  const scale = fs.readFileSync(path.join(__dirname, '../src/hooks/useResponsiveScale.ts'), 'utf8');
+  const translations = fs.readFileSync(path.join(__dirname, '../src/services/i18n.tsx'), 'utf8');
+
+  assert.match(scale, /const ss = \(size: number\): number => \{\s*return rs\(size\);\s*\}/);
+  assert.doesNotMatch(scale, /PixelRatio\.getFontScale\(\)/);
+  assert.match(screen, /cardWidth = width <= 360\s*\?\s*width - spacing\.md \* 2/);
+  assert.doesNotMatch(screen, /product\.title[\s\S]{0,80}numberOfLines=\{2\}/);
+  assert.match(screen, /accessibilityRole="header"[^>]*>[\s\S]*?marketplace\.title/);
+  assert.match(screen, /discountSuffix/);
+  assert.match(translations, /discountSuffix: 'de desconto'/);
+  assert.doesNotMatch(screen, /text-on-surface-variant mb-lg opacity-70/);
+  assert.doesNotMatch(campaignCard, /color: Colors\.on_surface_variant, opacity: 0\.6/);
+});
+
+test('Store hides packages when customer eligibility is not explicitly confirmed', () => {
+  const packages = normalizeCustomerBundleCatalog({
+    packages: [{
+      id: 45, offer_id: 45, package_ref: 'tmcel:restricted:unknown-eligibility',
+      title: 'Eligibility not supplied', description: 'Audience must be confirmed',
+      benefit: '1 GB', validity: '1 day', price: 20, currency: 'MZN',
+      status: 'active', visible_to_mobile: true,
+    }],
+  });
+  assert.deepEqual(packages, []);
 });
 
 test('Marketplace shows only one retry panel when the shared catalogue feed fails', () => {
