@@ -53,6 +53,9 @@ const MarketplaceScreen = () => {
   const layout = getResponsiveLayout(sizeClass);
   const spacing = getResponsiveSpacing(sizeClass);
 
+  // Customer terms and instructions stay readable on narrow devices while respecting OS text scaling.
+  const readableDetailTextSize = (baseSize: number) => Math.max(14, ss(baseSize));
+
   const campaignPayload = unwrapMarketplacePayload(campaignFeed);
   const packageCatalogPayload = unwrapMarketplacePayload(packageCatalog);
   const safeOffers = resolveCustomerMarketplaceOffers(marketplaceData);
@@ -251,7 +254,7 @@ const MarketplaceScreen = () => {
                 </TouchableOpacity>
               </View>
             ) : feedStates.campaigns === 'loading' ? (
-              <View className="items-center rounded-xl bg-surface-container-lowest p-lg">
+              <View accessibilityRole="progressbar" accessibilityLabel={t('marketplace.campaignsLoading', 'Loading campaigns...')} className="items-center rounded-xl bg-surface-container-lowest p-lg">
                 <ActivityIndicator size="small" color="#111316" />
                 <Text className="mt-sm font-body text-on-surface-variant">{t('marketplace.campaignsLoading', 'Loading campaigns...')}</Text>
               </View>
@@ -295,7 +298,7 @@ const MarketplaceScreen = () => {
                 </TouchableOpacity>
               </View>
             ) : feedStates.offers === 'loading' ? (
-              <View className="items-center rounded-xl bg-surface-container-lowest p-lg">
+              <View accessibilityRole="progressbar" accessibilityLabel={t('marketplace.offersLoading', 'Loading offers...')} className="items-center rounded-xl bg-surface-container-lowest p-lg">
                 <ActivityIndicator size="small" color="#111316" />
                 <Text className="mt-sm font-body text-on-surface-variant">{t('marketplace.offersLoading', 'Loading offers...')}</Text>
               </View>
@@ -333,17 +336,22 @@ const MarketplaceScreen = () => {
                     <Text style={{ fontSize: ss(14) }} className="font-display font-black text-on-surface mb-md">
                       {formatOfferPrice(product.price, product.currency, language)}
                     </Text>
+                    {product.benefit ? (
+                      <Text style={{ fontSize: readableDetailTextSize(14) }} className="font-body text-on-surface-variant mb-sm">
+                        {product.benefit}
+                      </Text>
+                    ) : null}
                     {product.validity ? (
-                      <Text style={{ fontSize: ss(11) }} className="font-body text-on-surface-variant mb-sm">
+                      <Text style={{ fontSize: readableDetailTextSize(14) }} className="font-body text-on-surface-variant mb-sm">
                         {t('campaign.validity', 'Validity')}: {product.validity}
                       </Text>
                     ) : null}
                     {product.customer_eligible === true ? (
-                      <Text style={{ fontSize: ss(11) }} className="font-body text-on-surface-variant mb-sm">
+                      <Text style={{ fontSize: readableDetailTextSize(14) }} className="font-body text-on-surface-variant mb-sm">
                         {t('campaign.eligibleForYou', 'Available to you.')}
                       </Text>
                     ) : product.customer_eligible === false ? (
-                      <Text style={{ fontSize: ss(11) }} className="font-body text-on-surface-variant mb-sm">
+                      <Text style={{ fontSize: readableDetailTextSize(14) }} className="font-body text-on-surface-variant mb-sm">
                         {t('campaign.notAvailable', 'Not currently available.')}
                       </Text>
                     ) : null}
@@ -396,7 +404,7 @@ const MarketplaceScreen = () => {
                 </TouchableOpacity>
               </View>
             ) : packageFeedState === 'loading' ? (
-              <View className="items-center rounded-xl bg-surface-container-lowest p-lg">
+              <View accessibilityRole="progressbar" accessibilityLabel={t('marketplace.packagesLoading', 'Loading packages...')} className="items-center rounded-xl bg-surface-container-lowest p-lg">
                 <ActivityIndicator size="small" color="#111316" />
                 <Text className="mt-sm font-body text-on-surface-variant">
                   {t('marketplace.packagesLoading', 'Loading packages...')}
@@ -429,10 +437,10 @@ const MarketplaceScreen = () => {
                     <Text style={{ fontSize: ss(15) }} className="font-title font-bold text-on-surface">
                       {product.title}
                     </Text>
-                    <Text style={{ fontSize: ss(13) }} className="mt-xs font-body text-on-surface-variant">
+                    <Text style={{ fontSize: readableDetailTextSize(14) }} className="mt-xs font-body text-on-surface-variant">
                       {product.benefit}
                     </Text>
-                    <Text style={{ fontSize: ss(12) }} className="mt-xs font-body text-on-surface-variant">
+                    <Text style={{ fontSize: readableDetailTextSize(14) }} className="mt-xs font-body text-on-surface-variant">
                       {product.validity}
                     </Text>
                   </View>
@@ -440,7 +448,7 @@ const MarketplaceScreen = () => {
                     <Text style={{ fontSize: ss(15) }} className="font-display font-black text-on-surface">
                       {formatOfferPrice(product.price, product.currency, language)}
                     </Text>
-                    <Text style={{ fontSize: ss(11) }} className="mt-xs font-label font-bold text-primary">
+                    <Text style={{ fontSize: readableDetailTextSize(14) }} className="mt-xs font-label font-bold text-primary">
                       {product.customer_action_enabled
                         ? (product.cta_label || t('campaign.continueViaTmcel', 'Continue via Tmcel'))
                         : t('campaign.viewDetails', 'View Details')}
@@ -492,38 +500,38 @@ const MarketplaceScreen = () => {
                   <Text style={{ fontSize: ss(16) }} className="mr-sm flex-1 font-title font-bold text-on-surface">
                     {serviceCopy.title}
                   </Text>
-                  <Text style={{ fontSize: ss(11) }} className="rounded-full bg-primary-container px-sm py-xs font-label font-bold text-on-surface">
+                  <Text style={{ fontSize: readableDetailTextSize(12) }} className="rounded-full bg-primary-container px-sm py-xs font-label font-bold text-on-surface">
                     {t('marketplace.informationOnly', 'Information only')}
                   </Text>
                 </View>
                 {serviceCopy.category_label ? (
-                  <Text style={{ fontSize: ss(12) }} className="mb-xs font-label font-bold text-primary">
+                  <Text style={{ fontSize: readableDetailTextSize(14) }} className="mb-xs font-label font-bold text-primary">
                     {serviceCopy.category_label}
                   </Text>
                 ) : null}
-                <Text className="mb-md font-body text-[13px] leading-5 text-on-surface-variant">{serviceCopy.summary}</Text>
-                <Text className="mb-xs font-label text-[12px] font-bold text-on-surface">{t('marketplace.serviceLimits', 'Transfer limits')}</Text>
-                <Text className="mb-xs font-body text-[12px] text-on-surface-variant">
+                <Text style={{ fontSize: readableDetailTextSize(14), lineHeight: readableDetailTextSize(20) }} className="mb-md font-body text-on-surface-variant">{serviceCopy.summary}</Text>
+                <Text style={{ fontSize: readableDetailTextSize(14) }} className="mb-xs font-label font-bold text-on-surface">{t('marketplace.serviceLimits', 'Transfer limits')}</Text>
+                <Text style={{ fontSize: readableDetailTextSize(14) }} className="mb-xs font-body text-on-surface-variant">
                   {t('marketplace.perTransfer', 'Per transfer: {min}–{max} {currency}')
                     .replace('{min}', formatServiceCurrency(service.limits.per_transfer_min, service.amount_currency, language))
                     .replace('{max}', formatServiceCurrency(service.limits.per_transfer_max, service.amount_currency, language))
                     .replace('{currency}', '')}
                 </Text>
-                <Text className="mb-xs font-body text-[12px] text-on-surface-variant">
+                <Text style={{ fontSize: readableDetailTextSize(14) }} className="mb-xs font-body text-on-surface-variant">
                   {t('marketplace.dailyMaximum', 'Daily maximum: {amount} {currency}')
                     .replace('{amount}', formatServiceCurrency(service.limits.daily_max, service.amount_currency, language))
                     .replace('{currency}', '')}
                 </Text>
-                <Text className="mb-md font-body text-[12px] text-on-surface-variant">
+                <Text style={{ fontSize: readableDetailTextSize(14) }} className="mb-md font-body text-on-surface-variant">
                   {t('marketplace.monthlyMaximum', 'Monthly maximum: {amount} {currency}')
                     .replace('{amount}', formatServiceCurrency(service.limits.monthly_max, service.amount_currency, language))
                     .replace('{currency}', '')}
                 </Text>
-                <Text className="mb-xs font-label text-[12px] font-bold text-on-surface">{t('marketplace.ussdInstructions', 'USSD instructions')}</Text>
-                <Text selectable className="mb-sm font-body text-[12px] leading-5 text-on-surface-variant">{serviceCopy.channel_instructions.ussd}</Text>
-                <Text className="mb-xs font-label text-[12px] font-bold text-on-surface">{t('marketplace.smsInstructions', 'SMS instructions')}</Text>
-                <Text selectable className="mb-md font-body text-[12px] leading-5 text-on-surface-variant">{serviceCopy.channel_instructions.sms}</Text>
-                <Text className="font-body text-[12px] leading-5 text-on-surface-variant">
+                <Text style={{ fontSize: readableDetailTextSize(14) }} className="mb-xs font-label font-bold text-on-surface">{t('marketplace.ussdInstructions', 'USSD instructions')}</Text>
+                <Text selectable style={{ fontSize: readableDetailTextSize(14), lineHeight: readableDetailTextSize(20) }} className="mb-sm font-body text-on-surface-variant">{serviceCopy.channel_instructions.ussd}</Text>
+                <Text style={{ fontSize: readableDetailTextSize(14) }} className="mb-xs font-label font-bold text-on-surface">{t('marketplace.smsInstructions', 'SMS instructions')}</Text>
+                <Text selectable style={{ fontSize: readableDetailTextSize(14), lineHeight: readableDetailTextSize(20) }} className="mb-md font-body text-on-surface-variant">{serviceCopy.channel_instructions.sms}</Text>
+                <Text style={{ fontSize: readableDetailTextSize(14), lineHeight: readableDetailTextSize(20) }} className="font-body text-on-surface-variant">
                   <Text className="font-label font-bold text-on-surface">{t('marketplace.debitNote', 'Debit information')}: </Text>
                   {serviceCopy.debit_note}
                 </Text>

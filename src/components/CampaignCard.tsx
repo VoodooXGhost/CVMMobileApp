@@ -5,6 +5,7 @@ import { useResponsiveScale } from '../hooks/useResponsiveScale';
 import { Colors } from '../theme/tokens';
 import { useI18n } from '../services/i18n';
 import { CampaignItem, formatCampaignExpiry, translateCampaignCategory } from '../services/campaigns';
+import { formatOfferPrice } from '../services/formatters';
 
 interface CampaignCardProps {
   campaign: CampaignItem;
@@ -76,6 +77,20 @@ export default function CampaignCard({ campaign, onPressAction, onToggleSave }: 
         <Text style={{ fontSize: ss(12), color: Colors.primary, marginBottom: ss(12), fontWeight: '700', lineHeight: ss(18) }}>
           {campaign.benefit}
         </Text>
+      ) : null}
+      {((campaign.price !== undefined && campaign.price !== null && campaign.currency) || campaign.validity) ? (
+        <View style={{ gap: ss(4), marginBottom: ss(12) }}>
+          {campaign.price !== undefined && campaign.price !== null && campaign.currency ? (
+            <Text style={{ fontSize: Math.max(14, ss(14)), color: Colors.on_surface_variant }}>
+              {t('campaign.price', 'Price')}: {formatOfferPrice(campaign.price, campaign.currency, language)}
+            </Text>
+          ) : null}
+          {campaign.validity ? (
+            <Text style={{ fontSize: Math.max(14, ss(14)), color: Colors.on_surface_variant }}>
+              {t('campaign.validity', 'Validity')}: {campaign.validity}
+            </Text>
+          ) : null}
+        </View>
       ) : null}
 
       {/* Divider */}

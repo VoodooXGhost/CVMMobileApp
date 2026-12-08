@@ -130,6 +130,13 @@ test('campaign cards expose separate accessible details and bookmark controls', 
   assert.doesNotMatch(campaignCards, /event\?\.stopPropagation/);
 });
 
+test('campaign cards show CVM price and validity only when supplied', () => {
+  const card = fs.readFileSync(path.join(__dirname, '../src/components/CampaignCard.tsx'), 'utf8');
+  assert.match(card, /campaign\.price !== undefined && campaign\.price !== null && campaign\.currency/);
+  assert.match(card, /formatOfferPrice\(campaign\.price, campaign\.currency, language\)/);
+  assert.match(card, /campaign\.validity \?/);
+});
+
 test('search category controls expose selection and minimum touch size', () => {
   const homeSource = fs.readFileSync(path.join(__dirname, '../src/screens/HomeScreen.tsx'), 'utf8');
   const searchCategories = homeSource.slice(homeSource.indexOf('offerCategoryOptions.map', homeSource.indexOf('Search Modal')),
@@ -453,6 +460,28 @@ test('Marketplace renders information-only service text without action controls 
   assert.match(screen, /t\('marketplace\.informationOnly'/);
 });
 
+test('Marketplace keeps customer-facing package and service details at readable minimum size', () => {
+  const screen = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
+  assert.match(screen, /const readableDetailTextSize = \(baseSize: number\) => Math\.max\(14, ss\(baseSize\)\)/);
+  assert.match(screen, /fontSize: readableDetailTextSize\(14\)[\s\S]{0,180}product\.benefit/);
+  assert.match(screen, /readableDetailTextSize\(14\), lineHeight: readableDetailTextSize\(20\)[\s\S]{0,180}serviceCopy\.channel_instructions\.ussd/);
+  assert.match(screen, /readableDetailTextSize\(14\), lineHeight: readableDetailTextSize\(20\)[\s\S]{0,180}serviceCopy\.channel_instructions\.sms/);
+});
+
+test('Marketplace offer cards show CVM-provided benefit before opening details', () => {
+  const screen = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
+  const offerCard = screen.slice(screen.indexOf('{filteredOffers.map'), screen.indexOf('{/* The public catalogue'));
+  assert.match(offerCard, /className="font-body text-on-surface-variant mb-sm">\s*\{product\.benefit\}/);
+  assert.match(offerCard, /formatOfferPrice\(product\.price, product\.currency, language\)/);
+});
+
+test('Marketplace campaign, offer, and package loading states expose progress semantics', () => {
+  const screen = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
+  assert.match(screen, /accessibilityRole="progressbar" accessibilityLabel=\{t\('marketplace\.campaignsLoading'/);
+  assert.match(screen, /accessibilityRole="progressbar" accessibilityLabel=\{t\('marketplace\.offersLoading'/);
+  assert.match(screen, /accessibilityRole="progressbar" accessibilityLabel=\{t\('marketplace\.packagesLoading'/);
+});
+
 test('Marketplace screen-reader labels include the same offer value shown visually', () => {
   const screen = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
   const formatterSource = fs.readFileSync(path.join(__dirname, '../src/services/formatters.ts'), 'utf8');
@@ -488,7 +517,7 @@ test('Marketplace Portuguese copy uses standard accents and the promo badge rema
   const screen = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
   const translations = fs.readFileSync(path.join(__dirname, '../src/services/i18n.tsx'), 'utf8');
   assert.match(screen, /fontSize: ss\(11\).*product\.promo_badge/);
-  assert.match(screen, /fontSize: ss\(11\)[\s\S]{0,300}t\('marketplace\.informationOnly'/);
+  assert.match(screen, /fontSize: readableDetailTextSize\(12\)[\s\S]{0,300}t\('marketplace\.informationOnly'/);
   assert.match(translations, /emptyTitle: 'Não há ofertas ativas neste momento'/);
   assert.match(translations, /informationServices: 'Serviços úteis da Tmcel'/);
   assert.match(translations, /perTransfer: 'Por transferência:/);

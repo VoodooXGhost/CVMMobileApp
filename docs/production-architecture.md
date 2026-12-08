@@ -280,3 +280,26 @@
   that backend gate is completed.
 - No app was installed on the connected emulator or a physical handset as part
   of this build.
+
+## Marketplace Usability Review (8 December 2026)
+
+- Campaigns, customer offers, public packages, and information-only services
+  remain sourced from their separate CVM API feeds. Offer cards now show the
+  CVM-provided benefit alongside price and validity so customers can compare
+  live offers without opening each detail view. Campaign cards also expose
+  price/currency and validity when CVM supplies them. No offer values or
+  campaign records are hardcoded in the app.
+- Customer-facing package terms and Tomalá limits/instructions use a 14sp
+  minimum text size while retaining OS font scaling. Campaign, offer, and
+  package loading states expose progress semantics to assistive technology.
+- CVM confirmed the campaigns/offers projections currently provide scalar
+  customer copy and do not include locale negotiation or `localizations`.
+  Only the information-service catalogue supports the full `pt-MZ` object
+  currently consumed for Tomalá. Portuguese campaign/offer copy therefore
+  remains an upstream CVM data/contract requirement; the app must not invent
+  translations for customer terms.
+- Mobile verification on this revision: `npm run ci:check` passed with 105
+  tests; TypeScript and `git diff --check` passed. This is source verification,
+  not authenticated device or production-feed verification. The latest known
+  production package-catalogue response is still 404, and campaigns/offers
+  returned 401 only when queried without an approved UAT session.
