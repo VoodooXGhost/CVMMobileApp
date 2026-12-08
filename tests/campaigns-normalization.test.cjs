@@ -76,6 +76,14 @@ test('Marketplace provides a direct jump to the CVM package catalogue', () => {
   assert.match(source, /onLayout=\{\(event\) => setPackageSectionY/);
 });
 
+test('Marketplace shows an explicit empty state at the package jump target', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
+  const translations = fs.readFileSync(path.join(__dirname, '../src/services/i18n.tsx'), 'utf8');
+  assert.match(source, /packageFeedState === 'empty'[\s\S]*packagesEmpty/);
+  assert.match(translations, /packagesEmpty:\s*'No public Tmcel packages are available right now\.'/);
+  assert.match(translations, /packagesEmpty:\s*'Nao ha pacotes publicos da Tmcel disponiveis neste momento\.'/);
+});
+
 test('Home distinguishes an empty saved-campaign filter from an empty live feed', () => {
   const source = fs.readFileSync(path.join(__dirname, '../src/screens/HomeScreen.tsx'), 'utf8');
   assert.match(source, /campaignFilter === 'saved'[\s\S]*campaignSavedEmpty/);

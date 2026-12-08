@@ -327,7 +327,7 @@ const MarketplaceScreen = () => {
         )}
 
         {/* The public catalogue is a separate CVM feed from targeted campaigns and offers. */}
-        {(packageFeedState === 'error' || packageFeedState === 'loading' || filteredPackages.length > 0) && (
+        {(packageFeedState === 'error' || packageFeedState === 'loading' || packageFeedState === 'empty' || filteredPackages.length > 0) && (
           <View onLayout={(event) => setPackageSectionY(event.nativeEvent.layout.y)} className="mb-lg">
             <Text style={{ fontSize: ss(18) }} className="font-title font-bold text-on-surface mb-md">
               {t('marketplace.storePackages', 'Packages')}
@@ -352,6 +352,12 @@ const MarketplaceScreen = () => {
                 <ActivityIndicator size="small" color="#111316" />
                 <Text className="mt-sm font-body text-on-surface-variant">
                   {t('marketplace.packagesLoading', 'Loading packages...')}
+                </Text>
+              </View>
+            ) : packageFeedState === 'empty' ? (
+              <View className="items-center rounded-xl border border-outline-variant bg-surface-container-lowest p-lg">
+                <Text className="font-body text-[14px] text-on-surface-variant text-center">
+                  {t('marketplace.packagesEmpty', 'No public Tmcel packages are available right now.')}
                 </Text>
               </View>
             ) : filteredPackages.map((product: any) => (
