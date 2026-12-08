@@ -38,6 +38,7 @@ const {
   normalizeCustomerBundleCatalog,
   normalizeInformationOnlyServices,
   normalizeCustomerOfferForDisplay,
+  applyCustomerLocalization,
   shouldShowMarketplacePicks,
   getCampaignFeedState,
   getMarketplaceFeedStates,
@@ -56,6 +57,132 @@ const {
   getNormalizedCampaignItems,
   performCampaignUssdHandoff,
 } = campaignModule.exports;
+
+const localizationFixture = () => ({
+  title: 'Canonical title',
+  summary: 'Canonical summary',
+  benefit: 'Canonical benefit',
+  validity: 'Canonical validity',
+  restrictions: 'Canonical restrictions',
+  price: 25,
+  currency: 'MZN',
+  customer_eligible: true,
+  customer_action_enabled: true,
+  action_type: 'ussd',
+  action_payload: { ussd_code: '*123#' },
+  cta_label: 'Canonical action',
+  menu_instructions: 'Canonical menu instructions',
+  default_locale: 'en',
+  localizations: {
+    en: {
+      title: 'English title',
+      summary: 'English summary',
+      benefit: 'English benefit',
+      validity: 'English validity',
+      restrictions: 'English restrictions',
+      action_label: 'English action',
+      action_instructions: 'English menu instructions',
+    },
+    'pt-MZ': {
+      title: 'Portuguese title',
+      summary: 'Portuguese summary',
+      benefit: 'Portuguese benefit',
+      validity: 'Portuguese validity',
+      restrictions: 'Portuguese restrictions',
+      customer_action: {
+        label: 'Portuguese action',
+        menu_instructions: 'Portuguese menu instructions',
+      },
+    },
+  },
+});
+
+test('customer localization selects the whole block mapped from the app language', () => {
+  const source = localizationFixture();
+  const english = applyCustomerLocalization(source, 'en');
+  const portuguese = applyCustomerLocalization(source, 'pt');
+
+  assert.deepEqual(
+    [english.title, english.summary, english.benefit, english.validity, english.restrictions, english.cta_label, english.menu_instructions],
+    ['English title', 'English summary', 'English benefit', 'English validity', 'English restrictions', 'English action', 'English menu instructions'],
+  );
+  assert.deepEqual(
+    [portuguese.title, portuguese.summary, portuguese.benefit, portuguese.validity, portuguese.restrictions, portuguese.cta_label, portuguese.menu_instructions],
+    ['Portuguese title', 'Portuguese summary', 'Portuguese benefit', 'Portuguese validity', 'Portuguese restrictions', 'Portuguese action', 'Portuguese menu instructions'],
+  );
+});
+
+test('customer localization falls back only to a complete declared default block', () => {
+  const source = localizationFixture();
+  source.localizations['pt-MZ'].summary = '';
+
+  const localized = applyCustomerLocalization(source, 'pt');
+
+  assert.equal(localized.title, 'English title');
+  assert.equal(localized.summary, 'English summary');
+  assert.equal(localized.benefit, 'English benefit');
+});
+
+test('customer localization leaves canonical copy intact when requested and default blocks are incomplete', () => {
+  const source = localizationFixture();
+  source.localizations['pt-MZ'].benefit = '';
+  source.localizations.en.action_instructions = '';
+
+  const localized = applyCustomerLocalization(source, 'pt');
+
+  assert.equal(localized.title, 'Canonical title');
+  assert.equal(localized.summary, 'Canonical summary');
+  assert.equal(localized.benefit, 'Canonical benefit');
+  assert.equal(localized.validity, 'Canonical validity');
+  assert.equal(localized.cta_label, 'Canonical action');
+  assert.equal(localized.menu_instructions, 'Canonical menu instructions');
+});
+
+test('customer localization never changes canonical commercial or action fields', () => {
+  const source = localizationFixture();
+  const localized = applyCustomerLocalization(source, 'pt');
+
+  assert.equal(localized.price, 25);
+  assert.equal(localized.currency, 'MZN');
+  assert.equal(localized.customer_eligible, true);
+  assert.equal(localized.customer_action_enabled, true);
+  assert.equal(localized.action_type, 'ussd');
+  assert.equal(localized.action_payload.ussd_code, '*123#');
+});
+
+test('campaign and offer normalizers preserve CVM locale metadata for screen-time selection', () => {
+  const localizations = localizationFixture().localizations;
+  const campaign = normalizeCampaignItem({
+    id: 101,
+    title: 'Canonical title',
+    summary: 'Canonical summary',
+    benefit: 'Canonical benefit',
+    validity: 'Canonical validity',
+    status: 'active',
+    visible_to_mobile: true,
+    default_locale: 'en',
+    localizations,
+  });
+  const offer = normalizeCustomerOfferForDisplay({
+    id: 102,
+    title: 'Canonical title',
+    description: 'Canonical summary',
+    benefit: 'Canonical benefit',
+    validity: 'Canonical validity',
+    price: 25,
+    currency: 'MZN',
+    status: 'active',
+    visible_to_mobile: true,
+    customer_eligible: true,
+    default_locale: 'en',
+    localizations,
+  });
+
+  assert.equal(campaign.default_locale, 'en');
+  assert.deepEqual(campaign.localizations, localizations);
+  assert.equal(offer.default_locale, 'en');
+  assert.deepEqual(offer.localizations, localizations);
+});
 
 test('category filter shows no-results only after every live feed has resolved', () => {
   assert.equal(shouldShowMarketplaceCategoryEmpty('all', [0, 0, 0], ['empty', 'empty', 'empty']), false);

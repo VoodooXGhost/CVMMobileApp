@@ -15,6 +15,7 @@ import CampaignCard from '../components/CampaignCard';
 import CampaignDetailModal from '../components/CampaignDetailModal';
 import {
   CampaignItem,
+  applyCustomerLocalization,
   getMarketplaceFeedStates,
   getCampaignFeedState,
   getNormalizedCampaignItems,
@@ -60,10 +61,13 @@ const MarketplaceScreen = () => {
 
   const campaignPayload = unwrapMarketplacePayload(campaignFeed);
   const packageCatalogPayload = unwrapMarketplacePayload(packageCatalog);
-  const safeOffers = resolveCustomerMarketplaceOffers(marketplaceData);
-  const safeCampaigns: CampaignItem[] = getNormalizedCampaignItems(campaignPayload);
+  const safeOffers = resolveCustomerMarketplaceOffers(marketplaceData)
+    .map((item) => applyCustomerLocalization(item, language));
+  const safeCampaigns: CampaignItem[] = getNormalizedCampaignItems(campaignPayload)
+    .map((item) => applyCustomerLocalization(item, language));
   // The API slice returns the sanitized catalogue; do not normalize twice and drop stable package refs.
-  const safePackages = Array.isArray(packageCatalogPayload?.packages) ? packageCatalogPayload.packages : [];
+  const safePackages = (Array.isArray(packageCatalogPayload?.packages) ? packageCatalogPayload.packages : [])
+    .map((item: any) => applyCustomerLocalization(item, language));
   const safeServices = Array.isArray(packageCatalogPayload?.services) ? packageCatalogPayload.services : [];
   const staleCampaigns = shouldTreatCustomerFeedAsStale(
     Boolean(campaignFeed), campaignsAreFetching || campaignsAreLoading, Boolean(campaignsHaveError),

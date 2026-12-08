@@ -103,6 +103,16 @@ export default function CampaignDetailModal({ visible, onClose, campaign, onCust
                 </Text>
               </View>
             ) : null}
+            {campaign.restrictions ? (
+              <View style={{ gap: ss(4) }}>
+                <Text style={{ fontSize: ss(12), fontWeight: '600', color: Colors.on_surface_variant }}>
+                  {t('campaign.restrictions', 'Restrictions')}
+                </Text>
+                <Text style={{ fontSize: ss(14), fontWeight: '700', color: Colors.primary }}>
+                  {campaign.restrictions}
+                </Text>
+              </View>
+            ) : null}
             {campaign.time_window ? (
               <View style={{ gap: ss(4) }}>
                 <Text style={{ fontSize: ss(12), fontWeight: '600', color: Colors.on_surface_variant }}>

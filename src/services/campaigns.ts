@@ -35,7 +35,10 @@ export interface CampaignItem {
   price?: number | string;
   currency?: string;
   validity: string;
+  restrictions?: string;
   time_window?: string;
+  default_locale?: string;
+  localizations?: Record<string, Record<string, any>>;
   menu_instructions: string;
   cta_label: string;
   action_type: CampaignActionType;
@@ -129,6 +132,69 @@ export const getNormalizedCampaignItems = (feed: any, hasError = false): Campaig
 const safeCustomerCopy = (value: any, fallback = '') => {
   const text = safeText(value, fallback);
   return INTERNAL_CAMPAIGN_COPY.test(text) ? '' : text;
+};
+
+type AppLanguagePreference = 'en' | 'pt';
+
+const completeCustomerLocalization = (item: Record<string, any>, block: any) => {
+  if (!block || typeof block !== 'object' || Array.isArray(block)) return null;
+  const localizedText = (key: string) => safeCustomerCopy(block[key]);
+  const title = localizedText('title');
+  const summary = localizedText('summary');
+  const benefit = localizedText('benefit');
+  const validity = localizedText('validity');
+  const restrictions = localizedText('restrictions');
+  if (!title || !summary || !benefit || (!validity && !restrictions)) return null;
+  if (item.validity && !validity) return null;
+  if (item.restrictions && !restrictions) return null;
+
+  const localizedAction = safeObject(block.customer_action);
+  const actionLabel = localizedText('action_label') || safeCustomerCopy(localizedAction.label);
+  const actionInstructions = localizedText('action_instructions') ||
+    localizedText('menu_instructions') || safeCustomerCopy(localizedAction.menu_instructions);
+  if (item.customer_action_enabled && (!actionLabel || (item.menu_instructions && !actionInstructions))) return null;
+
+  return { title, summary, benefit, validity, restrictions, actionLabel, actionInstructions };
+};
+
+/** Select a complete CVM-owned localization block without translating or mixing fields. */
+export const applyCustomerLocalization = <T extends Record<string, any>>(
+  item: T,
+  language: AppLanguagePreference,
+): T => {
+  const requestedLocale = language === 'pt' ? 'pt-MZ' : 'en';
+  const localizations = safeObject(item.localizations);
+  const requested = completeCustomerLocalization(item, localizations[requestedLocale]);
+  const defaultLocale = safeText(item.default_locale, '');
+  const fallback = requested || (defaultLocale && defaultLocale !== requestedLocale
+    ? completeCustomerLocalization(item, localizations[defaultLocale])
+    : null);
+  if (!fallback) return item;
+
+  const actionFields = item.customer_action_enabled
+    ? {
+        cta_label: fallback.actionLabel,
+        ...(item.menu_instructions && fallback.actionInstructions
+          ? {
+              menu_instructions: fallback.actionInstructions,
+              action_payload: {
+                ...safeObject(item.action_payload),
+                menu_instructions: fallback.actionInstructions,
+              },
+            }
+          : {}),
+      }
+    : {};
+  return {
+    ...item,
+    title: fallback.title,
+    summary: fallback.summary,
+    ...(Object.hasOwn(item, 'description') ? { description: fallback.summary } : {}),
+    benefit: fallback.benefit,
+    validity: fallback.validity,
+    ...(fallback.restrictions ? { restrictions: fallback.restrictions } : {}),
+    ...actionFields,
+  } as T;
 };
 
 const customerDisplay = (item: any) => safeObject(item?.customer_display);
@@ -427,6 +493,7 @@ export const normalizeCampaignItem = (item: any, index = 0): CampaignItem => {
     price: customerPrice,
     currency: customerCurrency(item),
     validity: customerValidity(item),
+    restrictions: safeCustomerCopy(customerDisplay(item).restrictions ?? item?.restrictions),
     // Preserve CVM's usage window so time-limited benefits are not overstated.
     time_window: safeCustomerCopy(customerDisplay(item).time_window ?? item?.time_window),
     menu_instructions: menuInstructions,
@@ -440,6 +507,8 @@ export const normalizeCampaignItem = (item: any, index = 0): CampaignItem => {
     allowed_payment_providers: allowedProviders.length > 0 ? (allowedProviders as Array<'emola' | 'mkesh'>) : ['emola', 'mkesh'],
     saved: Boolean(item?.saved ?? false),
     last_action_status: (item?.last_action_status as CampaignLastActionStatus) ?? 'idle',
+    default_locale: safeText(item?.default_locale, ''),
+    localizations: safeObject(item?.localizations),
   };
 };
 
@@ -508,7 +577,10 @@ export const normalizeCustomerOfferForDisplay = (item: any, index = 0) => {
     price: typeof price === 'number' || typeof price === 'string' ? price : undefined,
     currency: currency || undefined,
     validity: normalized.validity,
+    restrictions: normalized.restrictions,
     time_window: normalized.time_window,
+    default_locale: safeText(item?.default_locale, ''),
+    localizations: safeObject(item?.localizations),
     customer_action_enabled: normalized.customer_action_enabled,
     cta_label: normalized.cta_label,
     action_type: normalized.action_type,

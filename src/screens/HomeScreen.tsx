@@ -37,6 +37,7 @@ import { getAuthoritativeAirtimeBalance, getAuthoritativeDataBalance, requestTmc
 import { platformStorage } from '../services/storage';
 import {
   CampaignItem,
+  applyCustomerLocalization,
   getCampaignFeedState,
   makeCustomerItemsReadOnly,
   loadCampaignFavorites,
@@ -116,7 +117,8 @@ const HomeScreen = () => {
   const campaignsAreStale = shouldTreatCustomerFeedAsStale(
     Boolean(campaignResponse), isCampaignsFetching, Boolean(campaignError),
   );
-  const normalizedCampaigns = getNormalizedCampaignItems(campaignResponse);
+  const normalizedCampaigns = getNormalizedCampaignItems(campaignResponse)
+    .map((item) => applyCustomerLocalization(item, language));
   const campaigns = campaignsAreStale
     ? makeCustomerItemsReadOnly(normalizedCampaigns)
     : normalizedCampaigns;
@@ -125,7 +127,8 @@ const HomeScreen = () => {
   const offersAreStale = shouldTreatCustomerFeedAsStale(
     Boolean(marketplaceResponse), isMarketplaceFetching, Boolean(marketplaceError),
   );
-  const normalizedOffers = resolveCustomerMarketplaceOffers(marketplaceResponse);
+  const normalizedOffers = resolveCustomerMarketplaceOffers(marketplaceResponse)
+    .map((item) => applyCustomerLocalization(item, language));
   const safeOffers = offersAreStale
     ? makeCustomerItemsReadOnly(normalizedOffers)
     : normalizedOffers;
