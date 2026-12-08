@@ -49,6 +49,7 @@ const {
   translateCampaignCategory,
   formatCampaignExpiry,
   unwrapMarketplacePayload,
+  getNormalizedCampaignItems,
   performCampaignUssdHandoff,
 } = campaignModule.exports;
 
@@ -496,6 +497,30 @@ test('unwraps the RTK Query data envelope so Marketplace can render the CVM feed
 
   assert.equal(payload.offers[0].title, 'Live data offer');
   assert.equal(payload.campaigns[0].title, 'Running campaign');
+});
+
+test('keeps API-normalized campaigns available to screens without filtering them twice', () => {
+  const normalizedFeed = normalizeCampaignFeed({
+    campaigns: [{
+      id: 'active-campaign',
+      title: 'Current campaign',
+      summary: 'Customer-facing campaign',
+      benefit: 'Bonus data',
+      status: 'active',
+      visible_to_mobile: true,
+      is_eligible: true,
+    }],
+  });
+
+  assert.deepEqual(getNormalizedCampaignItems(normalizedFeed).map(({ id }) => id), ['active-campaign']);
+  assert.deepEqual(getNormalizedCampaignItems(normalizedFeed, true), []);
+
+  const homeSource = fs.readFileSync(path.join(__dirname, '../src/screens/HomeScreen.tsx'), 'utf8');
+  const marketplaceSource = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
+  assert.match(homeSource, /getNormalizedCampaignItems\(campaignResponse, Boolean\(campaignError\)\)/);
+  assert.match(marketplaceSource, /getNormalizedCampaignItems\(campaignPayload, Boolean\(campaignsHaveError\)\)/);
+  assert.doesNotMatch(homeSource, /normalizeCampaignFeed\(campaignResponse/);
+  assert.doesNotMatch(marketplaceSource, /normalizeCampaignFeed\(\{/);
 });
 
 test('preserves the CVM offer currency instead of assuming MZN', () => {

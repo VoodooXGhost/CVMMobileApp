@@ -39,7 +39,7 @@ import {
   CampaignItem,
   getCampaignFeedState,
   loadCampaignFavorites,
-  normalizeCampaignFeed,
+  getNormalizedCampaignItems,
   resolveCustomerMarketplaceOffers,
   filterCustomerItemsByCategory,
   translateCampaignCategory,
@@ -110,7 +110,7 @@ const HomeScreen = () => {
 
   const homeData = response?.data || {};
   const { profile } = homeData;
-  const campaigns = campaignError ? [] : normalizeCampaignFeed(campaignResponse?.data).campaigns;
+  const campaigns = getNormalizedCampaignItems(campaignResponse, Boolean(campaignError));
   const resolvedAirtimeBalance = getAuthoritativeAirtimeBalance(airtimeBalanceResponse);
   const resolvedDataBalance = getAuthoritativeDataBalance(airtimeBalanceResponse);
   const safeOffers = resolveCustomerMarketplaceOffers(marketplaceResponse, Boolean(marketplaceError));

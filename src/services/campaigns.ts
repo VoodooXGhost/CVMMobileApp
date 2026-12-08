@@ -118,6 +118,13 @@ const safeObject = (value: any): Record<string, any> =>
 export const unwrapMarketplacePayload = (value: any): Record<string, any> =>
   safeObject(value?.data ?? value);
 
+// Campaign query results have already been eligibility-filtered and normalized by apiSlice.
+export const getNormalizedCampaignItems = (feed: any, hasError = false): CampaignItem[] => {
+  if (hasError) return [];
+  const payload = unwrapMarketplacePayload(feed);
+  return Array.isArray(payload.campaigns) ? payload.campaigns : [];
+};
+
 const safeCustomerCopy = (value: any, fallback = '') => {
   const text = safeText(value, fallback);
   return INTERNAL_CAMPAIGN_COPY.test(text) ? '' : text;
