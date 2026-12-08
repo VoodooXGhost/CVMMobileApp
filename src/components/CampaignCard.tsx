@@ -69,16 +69,16 @@ export default function CampaignCard({ campaign, onPressAction, onToggleSave }: 
         {campaign.title}
       </Text>
       {campaign.summary ? (
-        <Text style={{ fontSize: ss(13), color: Colors.on_surface_variant, marginBottom: ss(12), lineHeight: ss(18) }}>
+        <Text style={{ fontSize: Math.max(14, ss(14)), color: Colors.on_surface_variant, marginBottom: ss(12), lineHeight: Math.max(20, ss(20)) }}>
           {campaign.summary}
         </Text>
       ) : null}
       {campaign.benefit ? (
-        <Text style={{ fontSize: ss(12), color: Colors.primary, marginBottom: ss(12), fontWeight: '700', lineHeight: ss(18) }}>
+        <Text style={{ fontSize: Math.max(14, ss(14)), color: Colors.primary, marginBottom: ss(12), fontWeight: '700', lineHeight: Math.max(20, ss(20)) }}>
           {campaign.benefit}
         </Text>
       ) : null}
-      {((campaign.price !== undefined && campaign.price !== null && campaign.currency) || campaign.validity) ? (
+      {((campaign.price !== undefined && campaign.price !== null && campaign.currency) || campaign.validity || campaign.time_window) ? (
         <View style={{ gap: ss(4), marginBottom: ss(12) }}>
           {campaign.price !== undefined && campaign.price !== null && campaign.currency ? (
             <Text style={{ fontSize: Math.max(14, ss(14)), color: Colors.on_surface_variant }}>
@@ -90,6 +90,11 @@ export default function CampaignCard({ campaign, onPressAction, onToggleSave }: 
               {t('campaign.validity', 'Validity')}: {campaign.validity}
             </Text>
           ) : null}
+          {campaign.time_window ? (
+            <Text style={{ fontSize: Math.max(14, ss(14)), color: Colors.on_surface_variant }}>
+              {t('marketplace.timeWindow', 'Availability window')}: {campaign.time_window}
+            </Text>
+          ) : null}
         </View>
       ) : null}
 
@@ -97,9 +102,9 @@ export default function CampaignCard({ campaign, onPressAction, onToggleSave }: 
       <View style={{ height: 1, backgroundColor: Colors.outline_variant, marginBottom: ss(12) }} />
 
       {/* Footer Row */}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: ss(8) }}>
         {campaign.expiry ? (
-          <Text style={{ fontSize: ss(11), color: Colors.on_surface_variant }}>
+          <Text style={{ flexShrink: 1, fontSize: Math.max(14, ss(14)), color: Colors.on_surface_variant }}>
             {t('campaign.expiresShort', 'Expires')}: {formatCampaignExpiry(campaign.expiry, language)}
           </Text>
         ) : <View />}
@@ -114,9 +119,10 @@ export default function CampaignCard({ campaign, onPressAction, onToggleSave }: 
             paddingVertical: ss(8),
             paddingHorizontal: ss(16),
             borderRadius: ss(8),
+            flexShrink: 1,
           }}
         >
-          <Text style={{ fontSize: ss(12), fontWeight: '700', color: Colors.cta_primary_text }}>
+          <Text style={{ fontSize: Math.max(14, ss(14)), fontWeight: '700', color: Colors.cta_primary_text, textAlign: 'center' }}>
             {campaign.customer_action_enabled ? (campaign.cta_label || t('campaign.continueViaTmcel', 'Continue via Tmcel')) : t('campaign.viewDetails', 'View Details')}
           </Text>
         </TouchableOpacity>

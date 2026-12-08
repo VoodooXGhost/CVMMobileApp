@@ -35,6 +35,7 @@ export interface CampaignItem {
   price?: number | string;
   currency?: string;
   validity: string;
+  time_window?: string;
   menu_instructions: string;
   cta_label: string;
   action_type: CampaignActionType;
@@ -425,6 +426,8 @@ export const normalizeCampaignItem = (item: any, index = 0): CampaignItem => {
     price: customerPrice,
     currency: customerCurrency(item),
     validity: customerValidity(item),
+    // Preserve CVM's usage window so time-limited benefits are not overstated.
+    time_window: safeCustomerCopy(customerDisplay(item).time_window ?? item?.time_window),
     menu_instructions: menuInstructions,
     cta_label: isCustomerSafeAction ? safeText(item?.cta_label ?? customerAction.label, '') : 'View Details',
     action_type: isCustomerSafeAction ? 'ussd' : 'none',
@@ -504,6 +507,7 @@ export const normalizeCustomerOfferForDisplay = (item: any, index = 0) => {
     price: typeof price === 'number' || typeof price === 'string' ? price : undefined,
     currency: currency || undefined,
     validity: normalized.validity,
+    time_window: normalized.time_window,
     customer_action_enabled: normalized.customer_action_enabled,
     cta_label: normalized.cta_label,
     action_type: normalized.action_type,

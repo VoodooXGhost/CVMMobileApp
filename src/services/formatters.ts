@@ -65,10 +65,11 @@ export const buildMarketplaceOfferAccessibilityLabel = (offer: {
   price?: unknown;
   currency?: unknown;
   validity?: unknown;
+  availabilityWindow?: unknown;
   language?: AppLanguage;
 }) => {
   const price = formatOfferPrice(offer.price, offer.currency, offer.language);
-  return [offer.actionLabel, offer.title, offer.benefit, price, offer.validity]
+  return [offer.actionLabel, offer.title, offer.benefit, price, offer.validity, offer.availabilityWindow]
     .filter((part): part is string => typeof part === 'string' && part.trim().length > 0)
     .map((part) => part.trim())
     .join('. ');

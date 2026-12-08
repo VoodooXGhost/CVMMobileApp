@@ -103,6 +103,16 @@ export default function CampaignDetailModal({ visible, onClose, campaign, onCust
                 </Text>
               </View>
             ) : null}
+            {campaign.time_window ? (
+              <View style={{ gap: ss(4) }}>
+                <Text style={{ fontSize: ss(12), fontWeight: '600', color: Colors.on_surface_variant }}>
+                  {t('marketplace.timeWindow', 'Tmcel time window (purpose and timezone not specified)')}
+                </Text>
+                <Text style={{ fontSize: ss(14), fontWeight: '700', color: Colors.primary }}>
+                  {campaign.time_window}
+                </Text>
+              </View>
+            ) : null}
             {campaign.menu_instructions ? (
               <View style={{ gap: ss(4) }}>
                 <Text style={{ fontSize: ss(12), fontWeight: '600', color: Colors.on_surface_variant }}>

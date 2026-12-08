@@ -310,3 +310,30 @@
   package catalogue 404, campaigns 401, and offers 401. The 401 results only
   confirm authentication is required, not whether the feeds work for a
   customer. Emulator network was unavailable during the UI check.
+
+## Follow-up Reliability and Release Status (8 December 2026)
+
+- Campaign cards now keep summary, benefit, expiry, and CTA text at a readable
+  minimum size. Shared buttons expose button role and disabled state to
+  assistive technology.
+- The app preserves and displays the CVM-provided `customer_display.time_window`
+  on campaign cards, Store details, and screen-reader labels. The label explicitly
+  states that purpose and timezone are not specified; the value is not treated
+  as purchase eligibility and the client makes no out-of-window activation decision.
+- PIN login now fails closed if the access-token session cannot be securely
+  persisted, invalidates any partially stored session, and treats remembering
+  the MSISDN as optional convenience state. Protected feeds therefore do not
+  appear authenticated only in memory while requests lack a stored token.
+- Verification after these changes: `npm run ci:check` passes 110 tests,
+  `npx tsc --noEmit --pretty false` passes, and `git diff --check` passes.
+  These are source checks, not an Android device journey or live API acceptance.
+- Play Internal still has v9 (version code 9); current tracked source is
+  configured for v10 (version code 10), but no v10 signed AAB has been built or
+  uploaded. Release signing/API-origin inputs are not available in this shell.
+  The Play v9 test link is not evidence that the current source changes are on
+  the tester's device.
+- Current anonymous production gateway evidence remains health `200`, package
+  catalogue `404`, campaigns `401`, and offers `401`. Authenticated feeds and
+  the BFF-to-CVM customer journey remain unverified. The Dec 1 testing hold and
+  campaign rotation/dispatch approval questions recorded above remain open;
+  no campaigns, catalogue rows, or customer data were changed or dispatched.

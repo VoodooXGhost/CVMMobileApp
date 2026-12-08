@@ -9,6 +9,7 @@ import { clearCampaignAccountState } from './campaigns';
 import { platformStorage } from './storage';
 import {
   clearAuthSession,
+  invalidateAuthSession,
   getDeviceIdentifier,
   getStoredAuthTokens,
   getStoredMsisdn,
@@ -266,17 +267,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       try {
+        // Persist before setting in-memory auth so protected feeds never see an unsaved session.
         await persistAuthSession({
           accessToken,
           refreshToken,
           userData,
           provenance: 'login',
         });
-        // Save the MSISDN for PIN-only returning user login flow
+      } catch (sessionPersistError) {
+        logger.warn('Login could not securely persist the auth session', sessionPersistError);
+        try {
+          await invalidateAuthSession();
+        } catch (invalidationError) {
+          logger.warn('Failed to invalidate a partially persisted login session', invalidationError);
+        }
+        const persistenceError: any = new Error('Unable to securely save the sign-in session. Please try again.');
+        persistenceError.__loginFailureReason = 'session_persist_failed';
+        throw persistenceError;
+      }
+
+      // Persisting the token is required; remembering the MSISDN is an optional convenience.
+      try {
         await persistStoredMsisdn(cleanMsisdn);
         setStoredMsisdn(cleanMsisdn);
-      } catch (sessionPersistError) {
-        logger.warn('Login completed, but auth session persistence failed', sessionPersistError);
+      } catch (msisdnPersistError) {
+        logger.warn('Login succeeded, but the returning-user MSISDN could not be saved', msisdnPersistError);
       }
 
       setToken(accessToken);

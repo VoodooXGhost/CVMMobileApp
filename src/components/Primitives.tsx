@@ -48,6 +48,8 @@ export const AppButton = ({
 
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: Boolean(disabled) }}
       onPress={onPress}
       disabled={disabled}
       className={`rounded-xl items-center justify-center px-lg shadow-sm ${containerClasses} ${disabled ? 'opacity-50' : 'active:opacity-80'}`}

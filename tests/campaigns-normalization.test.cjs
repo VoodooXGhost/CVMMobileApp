@@ -137,6 +137,18 @@ test('campaign cards show CVM price and validity only when supplied', () => {
   assert.match(card, /campaign\.validity \?/);
 });
 
+test('campaign customer terms and expiry retain a readable minimum size', () => {
+  const card = fs.readFileSync(path.join(__dirname, '../src/components/CampaignCard.tsx'), 'utf8');
+  assert.match(card, /fontSize: Math\.max\(14, ss\(14\)\), color: Colors\.on_surface_variant, marginBottom: ss\(12\), lineHeight: Math\.max\(20, ss\(20\)\)/);
+  assert.match(card, /fontSize: Math\.max\(14, ss\(14\)\), color: Colors\.primary, marginBottom: ss\(12\), fontWeight: '700', lineHeight: Math\.max\(20, ss\(20\)\)/);
+  assert.match(card, /fontSize: Math\.max\(14, ss\(14\)\), color: Colors\.on_surface_variant/);
+});
+
+test('shared buttons expose their role and disabled state to assistive technology', () => {
+  const primitives = fs.readFileSync(path.join(__dirname, '../src/components/Primitives.tsx'), 'utf8');
+  assert.match(primitives, /<Pressable\s+accessibilityRole="button"\s+accessibilityState=\{\{ disabled: Boolean\(disabled\) \}\}/);
+});
+
 test('search category controls expose selection and minimum touch size', () => {
   const homeSource = fs.readFileSync(path.join(__dirname, '../src/screens/HomeScreen.tsx'), 'utf8');
   const searchCategories = homeSource.slice(homeSource.indexOf('offerCategoryOptions.map', homeSource.indexOf('Search Modal')),
@@ -372,6 +384,54 @@ test('Store package catalog keeps only explicit active, visible, eligible CVM pa
   assert.equal(packages[0].item_kind, 'offer');
 });
 
+test('Store keeps and displays the CVM activation window when present', () => {
+  const [happyHour] = normalizeCustomerBundleCatalog({
+    packages: [{
+      id: 47,
+      offer_id: 47,
+      package_ref: 'tmcel:netgiro:happy-hour:daily-50',
+      title: 'NetGiro Happy Hour',
+      description: 'Night-time data package',
+      benefit: '2,000 MB',
+      validity: '1 day',
+      price: 50,
+      currency: 'MZN',
+      status: 'active',
+      is_active: true,
+      visible_to_mobile: true,
+      eligibility: { is_eligible: true, status: 'eligible' },
+      customer_display: {
+        title: 'NetGiro Happy Hour',
+        summary: 'Night-time data package',
+        benefit: '2,000 MB',
+        validity: '1 day',
+        price: 50,
+        currency: 'MZN',
+        time_window: '18:00-06:00',
+      },
+    }],
+  });
+  const screen = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
+
+  assert.equal(happyHour.time_window, '18:00-06:00');
+  assert.match(screen, /product\.time_window/);
+  assert.match(screen, /marketplace\.timeWindow/);
+});
+
+test('time-window copy discloses missing purpose and timezone in both customer languages', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../src/services/i18n.tsx'), 'utf8');
+  assert.match(source, /timeWindow: 'Tmcel time window \(purpose and timezone not specified\)'/);
+  assert.match(source, /timeWindow: 'Período indicado pela Tmcel \(finalidade e fuso horário não indicados\)'/);
+});
+
+test('campaign details preserve the time-window limitation and responsive footer wraps', () => {
+  const modal = fs.readFileSync(path.join(__dirname, '../src/components/CampaignDetailModal.tsx'), 'utf8');
+  const card = fs.readFileSync(path.join(__dirname, '../src/components/CampaignCard.tsx'), 'utf8');
+  assert.match(modal, /campaign\.time_window/);
+  assert.match(modal, /marketplace\.timeWindow/);
+  assert.match(card, /flexWrap: 'wrap'/);
+});
+
 test('Store packages without stable identifiers are hidden and activation is never inferred', () => {
   const packages = normalizeCustomerBundleCatalog({
     packages: [
@@ -494,8 +554,8 @@ test('Marketplace screen-reader labels include the same offer value shown visual
   assert.match(screen, /buildMarketplaceOfferAccessibilityLabel\(/);
   assert.equal(formatterModule.exports.buildMarketplaceOfferAccessibilityLabel({
     actionLabel: 'View details', title: 'Malta M', benefit: '200 MB and 40 SMS',
-    price: 20, currency: 'MZN', validity: '3 days', language: 'en',
-  }), 'View details. Malta M. 200 MB and 40 SMS. MZN\u00a020.00. 3 days');
+    price: 20, currency: 'MZN', validity: '3 days', availabilityWindow: 'Availability window: 18:00-06:00', language: 'en',
+  }), 'View details. Malta M. 200 MB and 40 SMS. MZN\u00a020.00. 3 days. Availability window: 18:00-06:00');
 });
 
 test('Marketplace service card renders the localized category and customer currency label', () => {

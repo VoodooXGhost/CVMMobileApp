@@ -52,7 +52,7 @@ test('resetting the app API cache removes data from the previous account', async
   }
 });
 
-const loadAuthProvider = (resetApiCache, clearAuthSession = async () => {}, clearCampaignState = async () => {}) => {
+const loadAuthProvider = (resetApiCache, clearAuthSession = async () => {}, clearCampaignState = async () => {}, persistSession = async () => {}, invalidateSession = async () => {}) => {
   const authSource = fs.readFileSync(path.join(__dirname, '../src/services/auth.context.tsx'), 'utf8');
   const invalidationListeners = [];
   let effectIndex = 0;
@@ -95,7 +95,7 @@ const loadAuthProvider = (resetApiCache, clearAuthSession = async () => {}, clea
         refreshToken: null,
         userData: { msisdn: '258840000001' },
       }),
-      persistAuthSession: async () => {}, persistStoredMsisdn: async () => {},
+      persistAuthSession: persistSession, invalidateAuthSession: invalidateSession, persistStoredMsisdn: async () => {},
       clearStoredMsisdn: async () => {}, registerMobileDevice: async () => {},
       revokeRemoteSession: async () => {}, refreshAuthSession: async () => null,
       subscribeAuthSessionInvalidation: (listener) => {
@@ -211,6 +211,26 @@ test('starting a new PIN login clears the previous account API cache', async () 
   }
 
   assert.equal(resets, 1);
+});
+
+test('PIN login fails closed and invalidates a partially persisted session', async () => {
+  let invalidations = 0;
+  const { auth } = loadAuthProvider(
+    () => {},
+    async () => {},
+    async () => {},
+    async () => { throw new Error('secure storage unavailable'); },
+    async () => { invalidations += 1; },
+  );
+  const previousWarn = console.warn;
+  console.warn = () => {};
+  try {
+    await assert.rejects(auth.signIn('258840000001', '1234'), /securely save/i);
+  } finally {
+    console.warn = previousWarn;
+  }
+
+  assert.equal(invalidations, 1);
 });
 
 test('successful Google sign-in clears the previous account API cache', async () => {

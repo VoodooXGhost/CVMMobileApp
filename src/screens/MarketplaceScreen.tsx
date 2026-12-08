@@ -365,6 +365,9 @@ const MarketplaceScreen = () => {
                         price: product.price,
                         currency: product.currency,
                         validity: product.validity,
+                        availabilityWindow: product.time_window
+                          ? `${t('marketplace.timeWindow', 'Tmcel time window (purpose and timezone not specified)')}: ${product.time_window}`
+                          : undefined,
                         language,
                       })}
                       style={{ minHeight: 48 }}
@@ -427,6 +430,9 @@ const MarketplaceScreen = () => {
                   price: product.price,
                   currency: product.currency,
                   validity: product.validity,
+                  availabilityWindow: product.time_window
+                    ? `${t('marketplace.timeWindow', 'Tmcel time window (purpose and timezone not specified)')}: ${product.time_window}`
+                    : undefined,
                   language,
                 })}
                 onPress={() => setSelectedCampaign(normalizeOfferAsCampaignItem(product))}
@@ -443,6 +449,11 @@ const MarketplaceScreen = () => {
                     <Text style={{ fontSize: readableDetailTextSize(14) }} className="mt-xs font-body text-on-surface-variant">
                       {product.validity}
                     </Text>
+                    {product.time_window ? (
+                      <Text style={{ fontSize: readableDetailTextSize(14) }} className="mt-xs font-body text-on-surface-variant">
+                        {t('marketplace.timeWindow', 'Tmcel time window (purpose and timezone not specified)')}: {product.time_window}
+                      </Text>
+                    ) : null}
                   </View>
                   <View className="items-end">
                     <Text style={{ fontSize: ss(15) }} className="font-display font-black text-on-surface">
