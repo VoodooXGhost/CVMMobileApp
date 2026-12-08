@@ -637,7 +637,7 @@ const HomeScreen = () => {
                         </Text>
                       ) : null}
                       {campaign.expiry ? (
-                        <Text style={{ fontSize: ss(11) }} className="font-label mt-1 text-on-surface-variant opacity-60">
+                        <Text style={{ fontSize: ss(11) }} className="font-label mt-1 text-on-surface-variant">
                           {t('home.campaignExpiry', 'Expires {date}').replace('{date}', formatCampaignExpiry(campaign.expiry, language))}
                         </Text>
                       ) : null}

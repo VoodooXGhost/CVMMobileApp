@@ -25,7 +25,11 @@ export const summarizeUsage = (payload: UsagePayload = {}) => {
     : [];
   const history = Array.isArray(payload.usage_history) ? payload.usage_history : [];
   if (payload.usage_status !== 'available') {
-    return { linkedLineCount: linkedLines.length, averageDataGb: null, dailyUsage: [] as UsageDay[] };
+    return {
+      linkedLineCount: payload.usage_status === 'unavailable' ? null : linkedLines.length,
+      averageDataGb: null,
+      dailyUsage: [] as UsageDay[],
+    };
   }
 
   const dailyUsage = history.filter((day) =>

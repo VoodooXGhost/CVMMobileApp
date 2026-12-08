@@ -69,6 +69,13 @@ test('Marketplace hides sections excluded by a category filter and offers a view
   assert.match(source, /filteredPackages\.length > 0/);
 });
 
+test('Marketplace provides a direct jump to the CVM package catalogue', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
+  assert.match(source, /browsePackages/);
+  assert.match(source, /marketplaceScrollRef\.current\?\.scrollTo/);
+  assert.match(source, /onLayout=\{\(event\) => setPackageSectionY/);
+});
+
 test('Home distinguishes an empty saved-campaign filter from an empty live feed', () => {
   const source = fs.readFileSync(path.join(__dirname, '../src/screens/HomeScreen.tsx'), 'utf8');
   assert.match(source, /campaignFilter === 'saved'[\s\S]*campaignSavedEmpty/);
@@ -508,7 +515,7 @@ test('hides the Home marketplace-picks section when CVM has no approved offers',
 
 test('retains the CVM-approved USSD action from offer card through details normalization', () => {
   const source = {
-    id: 'offer-ussd-1',
+    id: 81,
     title: 'Current data bundle',
     status: 'active',
     is_active: true,
@@ -659,7 +666,7 @@ test('usage insights stay unavailable unless CVM marks carrier history authorita
     usage_status: 'unavailable',
     usage_history: [{ data_mb: 1024 }],
     linked_lines: [],
-  }), { linkedLineCount: 0, averageDataGb: null, dailyUsage: [] });
+  }), { linkedLineCount: null, averageDataGb: null, dailyUsage: [] });
   assert.deepEqual(summarizeUsage({
     usage_status: 'available',
     usage_history: [{ data_mb: 1024 }, { data_mb: 512 }],
@@ -669,6 +676,34 @@ test('usage insights stay unavailable unless CVM marks carrier history authorita
     averageDataGb: '0.8',
     dailyUsage: [{ data_mb: 1024 }, { data_mb: 512 }],
   });
+});
+
+test('account does not present unavailable linked-line data as zero and uses non-interactive line rows', () => {
+  const accountSource = fs.readFileSync(path.join(__dirname, '../src/screens/AccountScreen.tsx'), 'utf8');
+  const linesSection = accountSource.slice(accountSource.indexOf("t('account.associatedLines"), accountSource.indexOf("t('account.accountSettings"));
+
+  assert.match(accountSource, /usageSummary\.linkedLineCount === null/);
+  assert.match(linesSection, /usageSummary\.linkedLineCount === null/);
+  assert.doesNotMatch(linesSection, /<TouchableOpacity/);
+});
+
+test('airtime purchase controls expose field labels and selected state to assistive technology', () => {
+  const purchaseSource = fs.readFileSync(path.join(__dirname, '../src/components/BuyAirtimeModal.tsx'), 'utf8');
+  const selectorSource = fs.readFileSync(path.join(__dirname, '../src/components/PaymentProviderSelector.tsx'), 'utf8');
+
+  assert.match(purchaseSource, /accessibilityRole="button"[\s\S]*accessibilityState=\{\{ selected: recipientOption === 'self' \}\}/);
+  assert.match(purchaseSource, /accessibilityState=\{\{ selected: recipientOption === 'other' \}\}/);
+  assert.match(purchaseSource, /accessibilityLabel=\{t\('wallet\.recipientNumber'/);
+  assert.match(purchaseSource, /accessibilityLabel=\{t\('wallet\.customAmount'/);
+  assert.match(selectorSource, /accessibilityRole="button"[\s\S]*accessibilityState=\{\{ selected: isSelected, disabled: prov\.disabled \}\}/);
+});
+
+test('campaign metadata contrast does not apply low-contrast opacity', () => {
+  const homeSource = fs.readFileSync(path.join(__dirname, '../src/screens/HomeScreen.tsx'), 'utf8');
+  const accountSource = fs.readFileSync(path.join(__dirname, '../src/screens/AccountScreen.tsx'), 'utf8');
+
+  assert.doesNotMatch(homeSource, /home\.campaignExpiry[\s\S]{0,220}opacity-60/);
+  assert.match(accountSource, /color-white\/80 font-caption font-black text-center uppercase/);
 });
 
 test('wallet verification and account linking never report mocked success', async () => {
@@ -737,6 +772,7 @@ test('normalizes the CVM mobile offer contract including ends_at and approved US
   const [offer] = normalizeCustomerMarketplaceOffers({
     offers: [{
       id: 'cvm-mal-ta-20',
+      offer_id: 105,
       item_kind: 'offer',
       title: 'Malta M 20MT',
       category: 'bundle',
@@ -763,7 +799,7 @@ test('normalizes the CVM mobile offer contract including ends_at and approved US
     }],
   });
 
-  assert.equal(offer.id, 'cvm-mal-ta-20');
+  assert.equal(offer.id, '105');
   assert.equal(offer.description, 'Voice, SMS and data for three days.');
   assert.equal(offer.benefit, '45 minutes, 200MB and 40 SMS');
   assert.equal(offer.expiry, '2027-01-01T00:00:00Z');
@@ -817,6 +853,32 @@ test('retains eligibility evidence instead of labeling every campaign available'
   });
 
   assert.deepEqual(feed.campaigns.map((campaign) => campaign.customer_eligible), [true, null]);
+});
+
+test('does not fabricate campaign ids or enable USSD for unsupported source ids', () => {
+  const feed = normalizeCampaignFeed({
+    campaigns: [
+      {
+        title: 'Missing id campaign', description: 'Data for eligible customers', benefit: '2GB data', validity: '1 day', price: 20, currency: 'MZN', status: 'active', visible_to_mobile: true,
+        eligibility: { status: 'eligible', is_eligible: true },
+        customer_action: { enabled: true, customer_safe: true, type: 'ussd', payload: { ussd_code: '*123#' } },
+      },
+      {
+        id: 'external-campaign-id', title: 'Unsupported action id', description: 'Data for eligible customers', benefit: '2GB data', validity: '1 day', price: 20, currency: 'MZN', status: 'active', visible_to_mobile: true,
+        eligibility: { status: 'eligible', is_eligible: true },
+        customer_action: { enabled: true, customer_safe: true, type: 'ussd', payload: { ussd_code: '*123#' } },
+      },
+      {
+        id: '1e2', title: 'Non-canonical action id', description: 'Data for eligible customers', benefit: '2GB data', validity: '1 day', price: 20, currency: 'MZN', status: 'active', visible_to_mobile: true,
+        eligibility: { status: 'eligible', is_eligible: true },
+        customer_action: { enabled: true, customer_safe: true, type: 'ussd', payload: { ussd_code: '*123#' } },
+      },
+    ],
+  });
+
+  assert.deepEqual(feed.campaigns.map((campaign) => campaign.id), ['external-campaign-id', '1e2']);
+  assert.ok(feed.campaigns.every((campaign) => campaign.customer_action_enabled === false));
+  assert.ok(feed.campaigns.every((campaign) => !campaign.id.startsWith('campaign-')));
 });
 
 test('filters CVM campaigns explicitly marked ineligible in a nested eligibility object', () => {
@@ -887,6 +949,7 @@ test('exposes a USSD CTA only when CVM explicitly marks it safe and eligible', (
 test('preserves customer display terms and menu guidance only for an approved USSD action', () => {
   const item = normalizeCampaignItem({
     id: 'malta-10',
+    campaign_id: 106,
     title: 'Malta M 10MT',
     status: 'active',
     visible_to_mobile: true,

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, SafeAreaView, ScrollView, TouchableOpacity, Image, ActivityIndicator } from 'react-native';
 import { MotiView } from 'moti';
 import { useGetCampaignsDataQuery, useGetCvmMarketplaceQuery, useGetStorePackageCatalogQuery } from '../services/apiSlice';
@@ -42,6 +42,8 @@ const MarketplaceScreen = () => {
   const [activeCategory, setActiveCategory] = useState('all');
   const [selectedCampaign, setSelectedCampaign] = useState<any | null>(null);
   const [campaignFavorites, setCampaignFavorites] = useState<Record<string, boolean>>({});
+  const marketplaceScrollRef = useRef<ScrollView>(null);
+  const [packageSectionY, setPackageSectionY] = useState(0);
   const handleCampaignCustomerAction = useCampaignUssdAction('marketplace');
 
   const { ss, rs, width } = useResponsiveScale();
@@ -132,7 +134,7 @@ const MarketplaceScreen = () => {
 
   return (
     <SafeAreaView className="flex-1 bg-surface">
-      <ScrollView contentContainerStyle={{ padding: spacing.md, paddingBottom: layout.tabBarHeight + spacing.xl }}>
+      <ScrollView ref={marketplaceScrollRef} contentContainerStyle={{ padding: spacing.md, paddingBottom: layout.tabBarHeight + spacing.xl }}>
         <View className="mb-sm">
           <Image source={require('../../TmcelLogo.png')} style={{ width: layout.logoWidth, height: layout.logoHeight, alignSelf: 'flex-start' }} resizeMode="contain" />
         </View>
@@ -173,6 +175,19 @@ const MarketplaceScreen = () => {
             })}
           </ScrollView>
         )}
+
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={t('marketplace.browsePackages', 'Browse Tmcel packages')}
+          style={{ minHeight: 48, justifyContent: 'center' }}
+          onPress={() => {
+            setActiveCategory('all');
+            requestAnimationFrame(() => marketplaceScrollRef.current?.scrollTo({ y: Math.max(0, packageSectionY - spacing.md), animated: true }));
+          }}
+          className="mb-lg rounded-full bg-primary px-lg self-start"
+        >
+          <Text className="font-label font-bold text-white">{t('marketplace.browsePackages', 'Browse Tmcel packages')}</Text>
+        </TouchableOpacity>
 
         {/* Campaigns Feed Section (from CVM) */}
         {(feedStates.campaigns === 'error' || feedStates.campaigns === 'loading' || filteredCampaigns.length > 0) && (
@@ -313,7 +328,7 @@ const MarketplaceScreen = () => {
 
         {/* The public catalogue is a separate CVM feed from targeted campaigns and offers. */}
         {(packageFeedState === 'error' || packageFeedState === 'loading' || filteredPackages.length > 0) && (
-          <View className="mb-lg">
+          <View onLayout={(event) => setPackageSectionY(event.nativeEvent.layout.y)} className="mb-lg">
             <Text style={{ fontSize: ss(18) }} className="font-title font-bold text-on-surface mb-md">
               {t('marketplace.storePackages', 'Packages')}
             </Text>

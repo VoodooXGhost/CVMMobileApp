@@ -319,6 +319,22 @@ const safeUssdTarget = (value: any) => {
   return /^\*[0-9*#]{1,79}#$/.test(target) ? target : '';
 };
 
+const sourceCvmItemId = (item: any) =>
+  item?.item_kind === 'offer'
+    ? item?.offer_id ?? item?.id
+    : item?.campaign_id ?? item?.id;
+
+const hasStableCvmItemId = (value: any) =>
+  (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) ||
+  (typeof value === 'string' && value.trim().length > 0);
+
+const hasPositiveNumericCvmId = (value: any) => {
+  if (typeof value === 'number') return Number.isSafeInteger(value) && value > 0;
+  if (typeof value !== 'string' || !/^[1-9]\d*$/.test(value.trim())) return false;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed > 0;
+};
+
 export const isCustomerVisibleCampaign = (item: any) => {
   const status = normalizeStatus(item);
   const activeFlag = item?.is_active === true || item?.active === true;
@@ -348,6 +364,7 @@ export const normalizeCampaignItem = (item: any, index = 0): CampaignItem => {
   const eligibleUssdAction =
     explicitlyEnabled &&
     actionType === 'ussd' &&
+    hasPositiveNumericCvmId(sourceCvmItemId(item)) &&
     customerAction.enabled === true &&
     customerAction.customer_safe === true &&
     item?.visible_to_mobile === true &&
@@ -388,7 +405,7 @@ export const normalizeCampaignItem = (item: any, index = 0): CampaignItem => {
   const safeTitle = customerTitle(item);
 
   return {
-    id: safeText(item?.id, `campaign-${index + 1}`),
+    id: safeText(sourceCvmItemId(item)),
     item_kind: item?.item_kind === 'offer' ? 'offer' : 'campaign',
     title: safeTitle,
     summary: customerSummary(item),
@@ -557,6 +574,7 @@ export const normalizeCampaignFeed = (raw: any) => {
   const source = raw?.data ?? raw ?? {};
   const campaigns = Array.isArray(source.campaigns)
     ? source.campaigns
+        .filter((campaign: any) => hasStableCvmItemId(sourceCvmItemId(campaign)))
         .filter(isCustomerVisibleCampaign)
         .map((campaign: any, index: number) => normalizeCampaignItem(campaign, index))
     : [];
@@ -659,10 +677,10 @@ export const performCampaignUssdHandoff = async (
   const uri = buildCampaignActionUri(item);
   if (!uri) throw new Error('The approved phone-menu target is invalid.');
 
-  const numericId = Number(item.id);
-  if (!Number.isSafeInteger(numericId) || numericId <= 0) {
+  if (!hasPositiveNumericCvmId(item.id)) {
     throw new Error('The CVM item identifier is invalid.');
   }
+  const numericId = Number(item.id);
   const itemField = item.item_kind === 'offer' ? 'offer_id' : 'campaign_id';
   let attemptResponse: any;
   try {

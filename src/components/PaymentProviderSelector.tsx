@@ -70,6 +70,9 @@ export default function PaymentProviderSelector({
           return (
             <TouchableOpacity
               key={prov.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${prov.label}, ${prov.subtitle}, ${prov.balance}`}
+              accessibilityState={{ selected: isSelected, disabled: prov.disabled }}
               disabled={prov.disabled}
               onPress={() => onChange(prov.id)}
               style={{

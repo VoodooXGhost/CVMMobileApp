@@ -37,7 +37,7 @@ const AccountScreen = () => {
   const { language, setLanguage, t } = useI18n();
   const { signOut, user } = useAuth();
   const { data: homeResponse } = useGetHomeDataQuery();
-  const { data: usageResponse } = useGetUsageDataQuery();
+  const { data: usageResponse, isLoading: usageIsLoading, isError: usageHasError } = useGetUsageDataQuery();
   const [activeModal, setActiveModal] = React.useState<ActiveModal>(null);
   const [marketingEnabled, setMarketingEnabled] = React.useState(true);
   const [campaignEnabled, setCampaignEnabled] = React.useState(true);
@@ -50,7 +50,7 @@ const AccountScreen = () => {
 
   const profile = homeResponse?.data?.profile || {};
   const loyalty = homeResponse?.data?.loyalty || {};
-  const usage = usageResponse?.data || { usage_history: [], linked_lines: [] };
+  const usage = usageResponse?.data || { usage_status: 'unavailable', usage_history: [], linked_lines: [] };
   const usageSummary = summarizeUsage(usage);
 
   React.useEffect(() => {
@@ -136,18 +136,24 @@ const AccountScreen = () => {
         >
           <View className="flex-row items-center gap-2 mb-4">
             <Activity size={rs(14)} color="rgba(255,255,255,0.6)" />
-            <Text style={{ fontSize: ss(10) }} className="color-white/45 font-caption font-black tracking-wider">{t('account.thirtyDayInsights', '30-DAY INSIGHTS')}</Text>
+            <Text style={{ fontSize: ss(10) }} className="color-white/80 font-caption font-black tracking-wider">{t('account.thirtyDayInsights', '30-DAY INSIGHTS')}</Text>
           </View>
 
           <View className="flex-row items-center mb-4">
             <View className="flex-1">
-              <Text style={{ fontSize: ss(24) }} className="color-white font-black">{usageSummary.linkedLineCount}</Text>
-              <Text style={{ fontSize: ss(10) }} className="color-white/45 font-caption font-black mt-1">{t('account.linkedLines', 'LINKED LINES')}</Text>
+              <Text style={{ fontSize: ss(24) }} className="color-white font-black">
+                {usageIsLoading
+                  ? t('account.usageLoading', 'Loading...')
+                  : usageHasError || usageSummary.linkedLineCount === null
+                    ? t('account.usageUnavailable', 'Unavailable')
+                    : usageSummary.linkedLineCount}
+              </Text>
+              <Text style={{ fontSize: ss(10) }} className="color-white/80 font-caption font-black mt-1">{t('account.linkedLines', 'LINKED LINES')}</Text>
             </View>
             <View className="w-[1px] h-10 bg-white/10 mx-5" />
             <View className="flex-1">
               <Text style={{ fontSize: ss(24) }} className="color-white font-black">{usageSummary.averageDataGb === null ? t('account.usageUnavailable', 'Unavailable') : `${usageSummary.averageDataGb} GB`}</Text>
-              <Text style={{ fontSize: ss(10) }} className="color-white/45 font-caption font-black mt-1">{t('account.averageDataPerDay', 'AVG DATA/DAY')}</Text>
+              <Text style={{ fontSize: ss(10) }} className="color-white/80 font-caption font-black mt-1">{t('account.averageDataPerDay', 'AVG DATA/DAY')}</Text>
             </View>
           </View>
 
@@ -168,7 +174,7 @@ const AccountScreen = () => {
             ) : (
               <Text style={{ fontSize: ss(12) }} className="color-white/60 font-body text-center mb-3">{t('account.usageUnavailable', 'Usage history unavailable')}</Text>
             )}
-            <Text style={{ fontSize: ss(9) }} className="color-white/30 font-caption font-black text-center uppercase">{t('account.usageTrend', 'USAGE TREND (LAST 15 DAYS)')}</Text>
+            <Text style={{ fontSize: ss(9) }} className="color-white/80 font-caption font-black text-center uppercase">{t('account.usageTrend', 'USAGE TREND (LAST 15 DAYS)')}</Text>
           </View>
         </MotiView>
 
@@ -177,17 +183,25 @@ const AccountScreen = () => {
             {t('account.associatedLines', 'ASSOCIATED LINES')}
           </Text>
           <View className="bg-surface-container-lowest rounded-xl overflow-hidden shadow-sm border border-outline-variant">
-            {usage.linked_lines?.map((msisdn: string) => (
-              <TouchableOpacity key={msisdn} className="flex-row items-center p-md border-b border-outline-variant active:bg-surface-container-low">
+            {usageIsLoading ? (
+              <Text className="p-md font-body text-on-surface-variant">{t('account.usageLoading', 'Loading linked lines...')}</Text>
+            ) : usageHasError ? (
+              <Text className="p-md font-body text-on-surface-variant">{t('account.usageLoadError', 'Could not load account usage. Retry later.')}</Text>
+            ) : usageSummary.linkedLineCount === null ? (
+              <Text className="p-md font-body text-on-surface-variant">{t('account.usageUnavailable', 'Linked line details unavailable')}</Text>
+            ) : usage.linked_lines.length === 0 ? (
+              <Text className="p-md font-body text-on-surface-variant">{t('account.noLinkedLines', 'No associated lines')}</Text>
+            ) : usage.linked_lines.map((msisdn: string) => (
+              <View key={msisdn} className="flex-row items-center p-md border-b border-outline-variant">
                 <Smartphone size={rs(18)} color="#111316" />
                 <View className="flex-1 ml-3">
                   <Text style={{ fontSize: ss(14) }} className="font-title font-bold text-on-surface">{msisdn}</Text>
-                  <Text style={{ fontSize: ss(11) }} className="font-label text-on-surface-variant opacity-60 mt-0.5">{t('account.primaryLine', 'Primary Line')}</Text>
+                  <Text style={{ fontSize: ss(11) }} className="font-label text-on-surface-variant mt-0.5">{t('account.primaryLine', 'Primary Line')}</Text>
                 </View>
                 <View className="bg-[#F0FDF4] px-2 py-0.5 rounded">
                   <Text style={{ fontSize: ss(9) }} className="color-[#16A34A] font-caption font-black uppercase">{t('account.active', 'ACTIVE')}</Text>
                 </View>
-              </TouchableOpacity>
+              </View>
             ))}
           </View>
         </View>
@@ -212,7 +226,7 @@ const AccountScreen = () => {
 
         <View className="items-center pb-10">
           <Text style={{ fontSize: ss(10) }} className="font-label text-on-surface opacity-30 text-center uppercase tracking-widest">TMCEL SUPER APP V4.5.0-PROD</Text>
-          <Text style={{ fontSize: ss(9) }} className="font-label text-on-surface opacity-30 text-center mt-1">© 2026 Tmcel Mozambique. All rights reserved.</Text>
+          <Text style={{ fontSize: ss(9) }} className="font-label text-on-surface text-center mt-1">© 2026 Tmcel Mozambique. All rights reserved.</Text>
         </View>
 
         <Modal visible={activeModal !== null} transparent animationType="slide" onRequestClose={() => setActiveModal(null)}>

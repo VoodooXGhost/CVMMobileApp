@@ -199,16 +199,20 @@ export default function BuyAirtimeModal({ visible, onClose, onSuccess, eMolaBala
             {/* Recipient Selector Option */}
             <View style={{ flexDirection: 'row', backgroundColor: Colors.surface_container_high, borderRadius: ss(8), padding: ss(4) }}>
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityState={{ selected: recipientOption === 'self' }}
+                style={{ minHeight: 48, flex: 1, paddingVertical: ss(8), alignItems: 'center', justifyContent: 'center', backgroundColor: recipientOption === 'self' ? '#ffffff' : 'transparent', borderRadius: ss(6) }}
                 onPress={() => setRecipientOption('self')}
-                style={{ flex: 1, paddingVertical: ss(8), alignItems: 'center', backgroundColor: recipientOption === 'self' ? '#ffffff' : 'transparent', borderRadius: ss(6) }}
               >
                 <Text style={{ fontSize: ss(14), fontWeight: '600', color: Colors.primary }}>
                   {t('wallet.forSelf', 'For Myself')}
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityState={{ selected: recipientOption === 'other' }}
+                style={{ minHeight: 48, flex: 1, paddingVertical: ss(8), alignItems: 'center', justifyContent: 'center', backgroundColor: recipientOption === 'other' ? '#ffffff' : 'transparent', borderRadius: ss(6) }}
                 onPress={() => setRecipientOption('other')}
-                style={{ flex: 1, paddingVertical: ss(8), alignItems: 'center', backgroundColor: recipientOption === 'other' ? '#ffffff' : 'transparent', borderRadius: ss(6) }}
               >
                 <Text style={{ fontSize: ss(14), fontWeight: '600', color: Colors.primary }}>
                   {t('wallet.forOthers', 'For Someone Else')}
@@ -222,6 +226,7 @@ export default function BuyAirtimeModal({ visible, onClose, onSuccess, eMolaBala
                   {t('wallet.recipientNumber', 'Recipient Phone Number')}
                 </Text>
                 <AppInput
+                  accessibilityLabel={t('wallet.recipientNumber', 'Recipient Phone Number')}
                   placeholder="e.g. 821234567"
                   keyboardType="phone-pad"
                   value={recipientMsisdn}
@@ -276,6 +281,7 @@ export default function BuyAirtimeModal({ visible, onClose, onSuccess, eMolaBala
                 {t('wallet.customAmount', 'Custom Amount (MZN)')}
               </Text>
               <AppInput
+                accessibilityLabel={t('wallet.customAmount', 'Custom Amount (MZN)')}
                 placeholder="0.00"
                 keyboardType="numeric"
                 value={amount}
