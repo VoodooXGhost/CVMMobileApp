@@ -460,7 +460,7 @@ const MarketplaceScreen = () => {
                   <Text style={{ fontSize: ss(16) }} className="mr-sm flex-1 font-title font-bold text-on-surface">
                     {serviceCopy.title}
                   </Text>
-                  <Text style={{ fontSize: ss(10) }} className="rounded-full bg-primary-container px-sm py-xs font-label font-bold text-on-surface">
+                  <Text style={{ fontSize: ss(11) }} className="rounded-full bg-primary-container px-sm py-xs font-label font-bold text-on-surface">
                     {t('marketplace.informationOnly', 'Information only')}
                   </Text>
                 </View>

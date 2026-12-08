@@ -438,9 +438,13 @@ test('Marketplace Portuguese copy uses standard accents and the promo badge rema
   const screen = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
   const translations = fs.readFileSync(path.join(__dirname, '../src/services/i18n.tsx'), 'utf8');
   assert.match(screen, /fontSize: ss\(11\).*product\.promo_badge/);
+  assert.match(screen, /fontSize: ss\(11\)[\s\S]{0,300}t\('marketplace\.informationOnly'/);
   assert.match(translations, /emptyTitle: 'Não há ofertas ativas neste momento'/);
   assert.match(translations, /informationServices: 'Serviços úteis da Tmcel'/);
   assert.match(translations, /perTransfer: 'Por transferência:/);
+  assert.match(translations, /smsInstructions: 'Instruções por SMS'/);
+  assert.match(translations, /debitNote: 'Informação sobre débito'/);
+  assert.match(translations, /unavailable: 'Indisponível'/);
 });
 
 test('Marketplace shows only one retry panel when the shared catalogue feed fails', () => {
