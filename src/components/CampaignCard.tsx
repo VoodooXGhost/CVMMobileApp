@@ -55,7 +55,7 @@ export default function CampaignCard({ campaign, onPressAction, onToggleSave }: 
 
         <TouchableOpacity
           accessibilityRole="button"
-          accessibilityLabel={campaign.saved ? t('home.removeSavedCampaign', 'Remove saved campaign') : t('home.saveCampaign', 'Save campaign')}
+          accessibilityLabel={`${campaign.saved ? t('home.removeSavedCampaign', 'Remove saved campaign') : t('home.saveCampaign', 'Save campaign')}: ${campaign.title}`}
           accessibilityState={{ selected: campaign.saved }}
           style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}
           onPress={onToggleSave}

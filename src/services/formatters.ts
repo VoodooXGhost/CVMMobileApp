@@ -66,10 +66,22 @@ export const buildMarketplaceOfferAccessibilityLabel = (offer: {
   currency?: unknown;
   validity?: unknown;
   availabilityWindow?: unknown;
+  promoBadge?: unknown;
+  discountPercent?: unknown;
+  discountSuffix?: unknown;
   language?: AppLanguage;
 }) => {
   const price = formatOfferPrice(offer.price, offer.currency, offer.language);
-  return [offer.actionLabel, offer.title, offer.benefit, price, offer.validity, offer.availabilityWindow]
+  const discountValue = typeof offer.discountPercent === 'number'
+    ? offer.discountPercent
+    : typeof offer.discountPercent === 'string'
+      ? Number(offer.discountPercent)
+      : Number.NaN;
+  const discount = Number.isFinite(discountValue) && discountValue > 0
+    ? `${discountValue}% ${typeof offer.discountSuffix === 'string' ? offer.discountSuffix : ''}`.trim()
+    : '';
+
+  return [offer.actionLabel, offer.title, offer.promoBadge, discount, offer.benefit, price, offer.validity, offer.availabilityWindow]
     .filter((part): part is string => typeof part === 'string' && part.trim().length > 0)
     .map((part) => part.trim())
     .join('. ');

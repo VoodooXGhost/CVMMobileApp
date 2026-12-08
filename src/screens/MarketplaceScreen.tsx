@@ -361,6 +361,9 @@ const MarketplaceScreen = () => {
                       accessibilityLabel={buildMarketplaceOfferAccessibilityLabel({
                         actionLabel: t('campaign.viewDetails', 'View Details'),
                         title: product.title,
+                        promoBadge: product.promo_badge,
+                        discountPercent: product.discount_pct,
+                        discountSuffix: t('marketplace.discountSuffix', 'OFF'),
                         benefit: product.benefit,
                         price: product.price,
                         currency: product.currency,
