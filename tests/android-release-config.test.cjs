@@ -1,10 +1,11 @@
 const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, '../app.json'), 'utf8')).expo;
-const releaseScript = fs.readFileSync(path.join(__dirname, '../../scripts/build_android_aab_release.sh'), 'utf8');
+const versionCodeHelper = path.join(__dirname, '../scripts/get-play-version-code.js');
 
 test('Android release excludes unused elevated and external-storage permissions', () => {
   assert.equal(config.version, '1.0.2');
@@ -24,7 +25,8 @@ test('Android release excludes unused elevated and external-storage permissions'
 });
 
 test('Play release defaults its version code from the app configuration', () => {
-  assert.match(releaseScript, /APP_VERSION_CODE=.*expo\.android\.versionCode/);
-  assert.match(releaseScript, /TMCEL_PLAY_VERSION_CODE:-\$APP_VERSION_CODE/);
-  assert.doesNotMatch(releaseScript, /TMCEL_PLAY_VERSION_CODE:-2/);
+  const versionCode = execFileSync(process.execPath, [versionCodeHelper], {
+    env: { ...process.env, TMCEL_PLAY_VERSION_CODE: '' },
+  }).toString().trim();
+  assert.equal(Number(versionCode), config.android.versionCode);
 });
