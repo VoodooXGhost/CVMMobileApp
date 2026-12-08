@@ -341,7 +341,7 @@ const MarketplaceScreen = () => {
               {t('marketplace.storePackages', 'Packages')}
             </Text>
             {packageFeedState === 'error' ? (
-              <View className="items-center rounded-xl border border-outline-variant bg-surface-container-lowest p-md">
+              <View accessibilityRole="alert" className="items-center rounded-xl border border-outline-variant bg-surface-container-lowest p-md">
                 <Text className="font-body text-[14px] text-on-surface text-center">
                   {t('marketplace.catalogLoadError', 'Packages and service information could not be loaded. Please try again.')}
                 </Text>

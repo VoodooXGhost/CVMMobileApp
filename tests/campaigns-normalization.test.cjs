@@ -405,8 +405,12 @@ test('Marketplace renders information-only service text without action controls 
 
 test('Marketplace shows only one retry panel when the shared catalogue feed fails', () => {
   const screen = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
+  const translations = fs.readFileSync(path.join(__dirname, '../src/services/i18n.tsx'), 'utf8');
   assert.match(screen, /catalogLoadError/);
+  assert.match(screen, /packageFeedState === 'error' \? \(\s*<View accessibilityRole="alert"/s);
   assert.match(screen, /servicesFeedState === 'error' && packageFeedState !== 'error'/);
+  assert.match(translations, /catalogLoadError: 'Packages and service information could not be loaded\. Please try again later\.'/);
+  assert.match(translations, /catalogLoadError: 'Não foi possível carregar os pacotes e as informações de serviços\. Tente novamente mais tarde\.'/);
 });
 
 test('Store package feed is separate from campaign and offer feeds', () => {
