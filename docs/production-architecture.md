@@ -177,3 +177,38 @@
   origin was not independently verified, it predates the latest mobile source
   commit, and the Console still requires trader-status action. It is not
   evidence of a releasable current build.
+
+## Store Package Catalogue (8 December 2026)
+
+- Store packages are sourced from the dedicated authenticated CVM read endpoint
+  `GET /api/v1/mobile/v1/catalog/packages`. This is separate from targeted
+  campaign/offer feeds and from the provider-backed `/bundles` transaction
+  route. The mobile client has no local fallback package list.
+- The app displays only records with an explicit stable CVM ID and package
+  reference, active lifecycle, mobile visibility, customer eligibility, and
+  complete customer-facing title, description, benefit, validity, price, and
+  currency. Feed errors hide stale cached package rows and show a retry state.
+- Package actions require the existing per-record CVM approval contract for a
+  customer-safe USSD target. The app records the action attempt before opening
+  the phone handler; OS handoff is not represented as a completed activation or
+  purchase. Packages without an approved target remain details-only.
+- The Tmcel screenshots are product evidence, not proof of current availability
+  or authorization. Malta M activation instructions conflict (option 6 versus
+  option 9); Pacote Jovem and GIGA have no activation route in the supplied
+  screenshots. No client-side codes or balances are inferred. Airtime/data
+  balances remain unavailable unless supported by an authoritative API; USSD
+  can provide a customer-initiated carrier self-service route only when CVM
+  explicitly publishes the approved instructions.
+- Tomala credit transfers and GIRO airtime top-ups are not bundle packages and
+  are excluded from this catalogue. Existing three campaign records and their
+  schedule/state are not modified by this client change.
+- Home and Services display a balance only when the balance payload explicitly
+  marks it authoritative and includes an observation time no more than five
+  minutes old (with a one-minute future-clock tolerance). Otherwise the app
+  shows the value as unavailable and offers a confirmed `*123#` self-service
+  menu handoff. Opening the menu does not start a package activation; any
+  purchase still requires customer selections and confirmation in Tmcel's menu.
+- Backend publication, deployed endpoint responses, and live package visibility
+  remain separate rollout checks. This mobile implementation does not seed
+  production CVM records, deploy backend code, or indicate that campaigns have
+  started.

@@ -33,7 +33,7 @@ import { useNavigation } from '@react-navigation/native';
 import { shouldTrackImpression, track } from '../services/analytics';
 import { useI18n } from '../services/i18n';
 import { formatMznCurrency, formatOfferPrice } from '../services/formatters';
-import { getAuthoritativeAirtimeBalance, getAuthoritativeDataBalance } from '../services/balances';
+import { getAuthoritativeAirtimeBalance, getAuthoritativeDataBalance, requestTmcelSelfServiceMenu } from '../services/balances';
 import { platformStorage } from '../services/storage';
 import {
   CampaignItem,
@@ -57,7 +57,7 @@ import { getResponsiveLayout, getResponsiveSpacing } from '../theme/responsive';
 /**
  * HomeScreen Component
  * 
- * Production-ready dashboard with real-time balances and MAB-optimized CVM banners.
+ * Dashboard with fresh authoritative carrier balances when available and CVM banners.
  */
 const HomeScreen = () => {
   const { language, t } = useI18n();
@@ -440,6 +440,18 @@ const HomeScreen = () => {
               </Text>
             </View>
           </View>
+
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={t('home.checkViaUssd', 'Open Tmcel USSD menu to check balance')}
+            style={{ minHeight: 48, justifyContent: 'center', marginBottom: spacing.sm }}
+            className="rounded-xl border border-outline-variant bg-surface-container-high px-md"
+            onPress={() => requestTmcelSelfServiceMenu(t)}
+          >
+            <Text style={{ fontSize: ss(12) }} className="font-label font-bold text-on-surface text-center">
+              {t('home.checkViaUssd', 'Open Tmcel USSD menu to check balance')} (*123#)
+            </Text>
+          </TouchableOpacity>
 
           <TouchableOpacity style={{ minHeight: layout.buttonHeight }} className="bg-cta-primary-bg flex-row items-center justify-center rounded-xl gap-2 shadow-sm active:opacity-90" onPress={() => navigation.navigate('Wallet')}>
             <Text style={{ fontSize: ss(12) }} className="font-label text-[#111316] font-black uppercase">

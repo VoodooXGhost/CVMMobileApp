@@ -9,7 +9,9 @@ import { normalizeUsagePayload } from './usageSummary';
 import {
   CUSTOMER_CAMPAIGNS_FEED_PATHS,
   CUSTOMER_OFFERS_FEED_PATHS,
+  STORE_PACKAGE_CATALOG_PATHS,
   normalizeCampaignFeed,
+  normalizeCustomerBundleCatalog,
   normalizeCustomerOffers,
 } from './campaigns';
 
@@ -299,6 +301,8 @@ const normalizeEndpointData = (endpointName: string, raw: any) => {
       return normalizeOffersData(raw);
     case 'getCvmMarketplace':
       return normalizeCvmMarketplace(raw);
+    case 'getStorePackageCatalog':
+      return { packages: normalizeCustomerBundleCatalog(raw) };
     case 'getUsageData':
       return normalizeUsageData(raw);
     case 'getNotifications':
@@ -443,6 +447,16 @@ export const apiSlice = createApi({
           'getCampaignsData',
         ),
       providesTags: ['Campaigns'],
+    }),
+    getStorePackageCatalog: builder.query<any, void>({
+      queryFn: (_arg, api, extraOptions) =>
+        queryWithFallback(
+          STORE_PACKAGE_CATALOG_PATHS,
+          api,
+          extraOptions,
+          'getStorePackageCatalog',
+        ),
+      providesTags: ['Shop'],
     }),
     createCampaignActionAttempt: builder.mutation<any, { campaign_id?: number; offer_id?: number; idempotency_key: string }>({
       query: (body) => ({
@@ -720,6 +734,7 @@ export const {
   useGetWalletDataQuery, 
   useGetOffersDataQuery,
   useGetCampaignsDataQuery,
+  useGetStorePackageCatalogQuery,
   useCreateCampaignActionAttemptMutation,
   useUpdateCampaignActionAttemptMutation,
   useGetBundlesDataQuery,

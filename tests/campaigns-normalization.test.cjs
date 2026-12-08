@@ -35,12 +35,14 @@ const {
   normalizeCampaignItem,
   normalizeOfferAsCampaignItem,
   normalizeCustomerOffers,
+  normalizeCustomerBundleCatalog,
   normalizeCustomerOfferForDisplay,
   shouldShowMarketplacePicks,
   getCampaignFeedState,
   getMarketplaceFeedStates,
   CUSTOMER_CAMPAIGNS_FEED_PATHS,
   CUSTOMER_OFFERS_FEED_PATHS,
+  STORE_PACKAGE_CATALOG_PATHS,
   normalizeCustomerMarketplaceOffers,
   resolveCustomerMarketplaceOffers,
   filterCustomerItemsByCategory,
@@ -104,6 +106,7 @@ test('marketplace reports campaign loading and failure independently of offer su
 test('customer campaign and offer feeds use only the canonical CVM mobile endpoints', () => {
   assert.deepEqual(CUSTOMER_CAMPAIGNS_FEED_PATHS, ['/api/v1/mobile/v1/campaigns']);
   assert.deepEqual(CUSTOMER_OFFERS_FEED_PATHS, ['/api/v1/mobile/v1/offers']);
+  assert.deepEqual(STORE_PACKAGE_CATALOG_PATHS, ['/api/v1/mobile/v1/catalog/packages']);
 });
 
 test('marketplace offer normalization reads only the shared CVM offers feed', () => {
@@ -120,6 +123,105 @@ test('marketplace offer normalization reads only the shared CVM offers feed', ()
 
   assert.deepEqual(fromHome, fromMarketplace);
   assert.deepEqual(fromHome.map(({ id, title }) => ({ id, title })), [{ id: '15', title: 'CVM Data Bundle' }]);
+});
+
+test('Store package catalog keeps only explicit active, visible, eligible CVM packages', () => {
+  const packages = normalizeCustomerBundleCatalog({
+    data: {
+      packages: [
+        {
+          id: 'tmcel:netgiro:daily:5',
+          offer_id: 41,
+          package_ref: 'tmcel:netgiro:daily:5',
+          title: 'NetGiro Daily',
+          description: 'Daily mobile data package',
+          benefit: '190 MB',
+          validity: '1 day',
+          price: 5,
+          currency: 'MZN',
+          status: 'active',
+          visible_to_mobile: true,
+          customer_eligible: true,
+          category: 'data',
+          customer_action: {
+            type: 'ussd',
+            enabled: true,
+            customer_safe: true,
+            label: 'Continue via USSD',
+            payload: { ussd_code: '*123#', menu_instructions: 'Choose NetGiro, then select the package.' },
+          },
+        },
+        {
+          id: 42,
+          title: 'Scheduled bundle',
+          description: 'Not available yet',
+          benefit: '1 GB',
+          validity: '1 day',
+          price: 10,
+          currency: 'MZN',
+          status: 'scheduled',
+          visible_to_mobile: true,
+          customer_eligible: true,
+        },
+        {
+          id: 43,
+          title: 'Internal bundle',
+          description: 'Internal only',
+          benefit: '2 GB',
+          validity: '7 days',
+          price: 50,
+          currency: 'MZN',
+          status: 'active',
+          visible_to_mobile: false,
+          customer_eligible: true,
+        },
+        {
+          id: 44,
+          title: 'Unapproved bundle',
+          description: 'Activation instructions not approved',
+          benefit: '3 GB',
+          validity: '15 days',
+          price: 80,
+          currency: 'MZN',
+          status: 'active',
+          visible_to_mobile: true,
+          customer_eligible: false,
+        },
+      ],
+    },
+  });
+
+  assert.deepEqual(packages.map(({ id, title, package_ref }) => ({ id, title, package_ref })), [
+    { id: '41', title: 'NetGiro Daily', package_ref: 'tmcel:netgiro:daily:5' },
+  ]);
+  assert.equal(packages[0].customer_action_enabled, true);
+  assert.equal(packages[0].action_payload.ussd_code, '*123#');
+  assert.equal(packages[0].item_kind, 'offer');
+});
+
+test('Store packages without stable identifiers are hidden and activation is never inferred', () => {
+  const packages = normalizeCustomerBundleCatalog({
+    packages: [
+      { title: 'No ID', package_ref: 'a', description: 'Details', benefit: '1 GB', validity: '1 day', price: 5, currency: 'MZN', status: 'active', visible_to_mobile: true, customer_eligible: true },
+      { id: 8, title: 'No package ref', description: 'Details', benefit: '1 GB', validity: '1 day', price: 5, currency: 'MZN', status: 'active', visible_to_mobile: true, customer_eligible: true },
+      { id: 9, package_ref: 'explicit-no-action', title: 'No inferred action', description: 'Details', benefit: '1 GB', validity: '1 day', price: 5, currency: 'MZN', status: 'active', visible_to_mobile: true, customer_eligible: true },
+    ],
+  });
+
+  assert.deepEqual(packages.map(({ id }) => id), ['9']);
+  assert.equal(packages[0].customer_action_enabled, false);
+  assert.equal(packages[0].action_type, 'none');
+});
+
+test('Store package feed is separate from campaign and offer feeds', () => {
+  const apiSource = fs.readFileSync(path.join(__dirname, '../src/services/apiSlice.ts'), 'utf8');
+  const screenSource = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
+  assert.match(apiSource, /getStorePackageCatalog:\s*builder\.query/);
+  assert.match(apiSource, /STORE_PACKAGE_CATALOG_PATHS/);
+  assert.doesNotMatch(apiSource.slice(apiSource.indexOf('getStorePackageCatalog:'), apiSource.indexOf('createCampaignActionAttempt:')), /CUSTOMER_OFFERS_FEED_PATHS|\/api\/shop/);
+  assert.match(screenSource, /unwrapMarketplacePayload\(packageCatalog\)/);
+  assert.match(screenSource, /Array\.isArray\(packageCatalogPayload\?\.packages\) \? packageCatalogPayload\.packages/);
+  assert.doesNotMatch(screenSource, /normalizeCustomerBundleCatalog\(packageCatalog\)/);
 });
 
 test('does not treat a workflow type of scheduled as an active campaign', () => {
@@ -256,7 +358,7 @@ test('rejects active campaigns without explicit customer-facing title and terms'
   assert.equal(feed.campaigns[0].title, 'Malta M');
 });
 
-test('authoritative airtime resolver never substitutes profile or zero values', () => {
+test('balance resolver requires a fresh authoritative carrier snapshot and never substitutes profile values', () => {
   const balanceSource = fs.readFileSync(path.join(__dirname, '../src/services/balances.ts'), 'utf8');
   const balanceCompiled = typescript.transpileModule(balanceSource, {
     compilerOptions: {
@@ -265,16 +367,35 @@ test('authoritative airtime resolver never substitutes profile or zero values', 
     },
   }).outputText;
   const balanceModule = { exports: {} };
-  new Function('require', 'exports', 'module', balanceCompiled)(require, balanceModule.exports, balanceModule);
-  const { getAuthoritativeAirtimeBalance, getAuthoritativeDataBalance } = balanceModule.exports;
+  let alertButtons;
+  let openedUssd;
+  const balanceRequire = (moduleName) => moduleName === 'react-native'
+    ? {
+        Alert: { alert(_title, _message, buttons) { alertButtons = buttons; } },
+        Linking: { openURL: async (url) => { openedUssd = url; } },
+      }
+    : require(moduleName);
+  new Function('require', 'exports', 'module', balanceCompiled)(balanceRequire, balanceModule.exports, balanceModule);
+  const { getAuthoritativeAirtimeBalance, getAuthoritativeDataBalance, requestTmcelSelfServiceMenu } = balanceModule.exports;
+  const asOf = new Date().toISOString();
 
   assert.equal(getAuthoritativeAirtimeBalance(undefined), null);
   assert.equal(getAuthoritativeAirtimeBalance({ data: { airtimeBalance: '' } }), null);
   assert.equal(getAuthoritativeAirtimeBalance({ data: { airtime_balance: 'unknown' } }), null);
-  assert.equal(getAuthoritativeAirtimeBalance({ data: { airtimeBalance: '142.50' } }), 142.5);
-  assert.equal(getAuthoritativeAirtimeBalance({ airtime_balance: 20 }), 20);
+  assert.equal(getAuthoritativeAirtimeBalance({ data: { airtimeBalance: '142.50' } }), null);
+  assert.equal(getAuthoritativeAirtimeBalance({ airtime_balance: 20 }), null);
+  assert.equal(getAuthoritativeAirtimeBalance({ data: { airtimeBalance: '142.50', authoritative: true, as_of: asOf } }), 142.5);
+  assert.equal(getAuthoritativeAirtimeBalance({ data: { airtimeBalance: '142.50', authoritative: true, as_of: '2020-01-01T00:00:00Z' } }), null);
   assert.equal(getAuthoritativeDataBalance({ profile: { balances: { data: '4.2 GB' } } }), null);
-  assert.equal(getAuthoritativeDataBalance({ data: { data_balance: '4.2 GB' } }), '4.2 GB');
+  assert.equal(getAuthoritativeDataBalance({ data: { data_balance: '4.2 GB' } }), null);
+  assert.equal(getAuthoritativeDataBalance({ data: { data_balance: '4.2 GB', authoritative: true, as_of: asOf } }), '4.2 GB');
+  assert.equal(typeof requestTmcelSelfServiceMenu, 'function');
+  requestTmcelSelfServiceMenu((_key, fallback) => fallback);
+  assert.equal(openedUssd, undefined, 'USSD is not opened before customer confirmation');
+  alertButtons[0].onPress?.();
+  assert.equal(openedUssd, undefined, 'Cancel leaves the phone handler closed');
+  alertButtons[1].onPress();
+  assert.equal(openedUssd, 'tel:*123%23');
 });
 
 test('hides the Home marketplace-picks section when CVM has no approved offers', () => {
@@ -740,6 +861,12 @@ test('records confirmed attempt before opening USSD and then marks handoff reque
   assert.equal(calls[1][1], 'tel:*123%23');
   assert.equal(calls[2][1].status, 'handoff_requested');
   assert.equal(result.outcome, 'unknown');
+});
+
+test('USSD confirmation shows the exact CVM-approved dial string before handoff', () => {
+  const hookSource = fs.readFileSync(path.join(__dirname, '../src/hooks/useCampaignUssdAction.ts'), 'utf8');
+  const confirmation = hookSource.slice(hookSource.indexOf('const confirmationBody'), hookSource.indexOf("t('campaign.confirmUssdTitle'"));
+  assert.match(confirmation, /item\.action_payload\.ussd_code/);
 });
 
 test('does not open USSD when the attempt record fails and records handoff failure', async () => {

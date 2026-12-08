@@ -9,7 +9,7 @@ import BillPayModal from '../components/BillPayModal';
 import { track } from '../services/analytics';
 import { useI18n } from '../services/i18n';
 import { formatMznCurrency } from '../services/formatters';
-import { getAuthoritativeAirtimeBalance, getAuthoritativeDataBalance } from '../services/balances';
+import { getAuthoritativeAirtimeBalance, getAuthoritativeDataBalance, requestTmcelSelfServiceMenu } from '../services/balances';
 import { useResponsiveScale } from '../hooks/useResponsiveScale';
 import { useWindowSizeClass } from '../hooks/useWindowSizeClass';
 import { getResponsiveLayout, getResponsiveSpacing } from '../theme/responsive';
@@ -168,6 +168,17 @@ const WalletScreen = () => {
               </Text>
             </View>
           </View>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={t('home.checkViaUssd', 'Open Tmcel USSD menu to check balance')}
+            style={{ minHeight: 48, justifyContent: 'center', marginTop: 12 }}
+            className="rounded-xl border border-outline-variant bg-surface-container-high px-md"
+            onPress={() => requestTmcelSelfServiceMenu(t)}
+          >
+            <Text style={{ fontSize: ss(12) }} className="font-label font-bold text-on-surface text-center">
+              {t('home.checkViaUssd', 'Open Tmcel USSD menu to check balance')} (*123#)
+            </Text>
+          </TouchableOpacity>
         </MotiView>
 
         {/* Action Grid */}

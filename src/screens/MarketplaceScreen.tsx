@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, SafeAreaView, ScrollView, TouchableOpacity, Image, ActivityIndicator } from 'react-native';
 import { MotiView } from 'moti';
-import { useGetCampaignsDataQuery, useGetCvmMarketplaceQuery } from '../services/apiSlice';
+import { useGetCampaignsDataQuery, useGetCvmMarketplaceQuery, useGetStorePackageCatalogQuery } from '../services/apiSlice';
 import { track } from '../services/analytics';
 import { useI18n } from '../services/i18n';
 import { formatOfferPrice } from '../services/formatters';
@@ -15,6 +15,7 @@ import CampaignDetailModal from '../components/CampaignDetailModal';
 import {
   CampaignItem,
   getMarketplaceFeedStates,
+  getCampaignFeedState,
   normalizeCampaignFeed,
   resolveCustomerMarketplaceOffers,
   filterCustomerItemsByCategory,
@@ -35,6 +36,7 @@ const MarketplaceScreen = () => {
   const { language, t } = useI18n();
   const { data: marketplaceData, isLoading: offersAreLoading, isFetching: offersAreFetching, error: offersHaveError, refetch } = useGetCvmMarketplaceQuery();
   const { data: campaignFeed, isLoading: campaignsAreLoading, isFetching: campaignsAreFetching, error: campaignsHaveError, refetch: refetchCampaigns } = useGetCampaignsDataQuery();
+  const { data: packageCatalog, isLoading: packagesAreLoading, isFetching: packagesAreFetching, error: packagesHaveError, refetch: refetchPackages } = useGetStorePackageCatalogQuery();
   const allCategoryLabel = t('common.all', 'All');
   const [activeCategory, setActiveCategory] = useState('all');
   const [selectedCampaign, setSelectedCampaign] = useState<any | null>(null);
@@ -47,10 +49,18 @@ const MarketplaceScreen = () => {
   const spacing = getResponsiveSpacing(sizeClass);
 
   const campaignPayload = unwrapMarketplacePayload(campaignFeed);
+  const packageCatalogPayload = unwrapMarketplacePayload(packageCatalog);
   const safeOffers = resolveCustomerMarketplaceOffers(marketplaceData, Boolean(offersHaveError));
   const safeCampaigns: CampaignItem[] = normalizeCampaignFeed({
     campaigns: campaignsHaveError ? [] : campaignPayload?.campaigns,
   }).campaigns;
+  // The API slice returns the sanitized catalogue; do not normalize twice and drop stable package refs.
+  const safePackages = packagesHaveError ? [] : Array.isArray(packageCatalogPayload?.packages) ? packageCatalogPayload.packages : [];
+  const packageFeedState = getCampaignFeedState({
+    isFetching: packagesAreFetching || packagesAreLoading,
+    isError: Boolean(packagesHaveError),
+    itemCount: safePackages.length,
+  });
   const feedStates = getMarketplaceFeedStates({
     campaignIsFetching: campaignsAreFetching || campaignsAreLoading,
     campaignIsError: Boolean(campaignsHaveError),
@@ -62,6 +72,7 @@ const MarketplaceScreen = () => {
   const visibleCategories = Array.from(new Set([
     ...safeOffers.map((offer) => offer.category),
     ...safeCampaigns.map((campaign) => campaign.category),
+    ...safePackages.map((product) => product.category),
   ].filter(Boolean)));
   const categoryOptions = [
     { key: 'all', label: allCategoryLabel },
@@ -74,6 +85,7 @@ const MarketplaceScreen = () => {
   const refreshFeeds = () => {
     void refetch();
     void refetchCampaigns();
+    void refetchPackages();
   };
 
   useEffect(() => {
@@ -117,6 +129,7 @@ const MarketplaceScreen = () => {
   // Filter content based on active category
   const filteredOffers = filterCustomerItemsByCategory(safeOffers, activeCategory);
   const filteredCampaigns = filterCustomerItemsByCategory(safeCampaigns, activeCategory);
+  const filteredPackages = filterCustomerItemsByCategory(safePackages, activeCategory);
 
   return (
     <SafeAreaView className="flex-1 bg-surface">
@@ -285,7 +298,71 @@ const MarketplaceScreen = () => {
           </View>
         )}
 
-        {feedStates.campaigns === 'empty' && feedStates.offers === 'empty' && (
+        {/* The public catalogue is a separate CVM feed from targeted campaigns and offers. */}
+        {(packageFeedState !== 'empty' || filteredPackages.length > 0) && (
+          <View className="mb-lg">
+            <Text style={{ fontSize: ss(18) }} className="font-title font-bold text-on-surface mb-md">
+              {t('marketplace.storePackages', 'Packages')}
+            </Text>
+            {packageFeedState === 'error' ? (
+              <View className="items-center rounded-xl border border-outline-variant bg-surface-container-lowest p-md">
+                <Text className="font-body text-[14px] text-on-surface text-center">
+                  {t('marketplace.packagesLoadError', 'Packages could not be loaded. Please try again.')}
+                </Text>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={t('marketplace.retryPackages', 'Retry packages')}
+                  style={{ minHeight: 48, justifyContent: 'center' }}
+                  onPress={() => void refetchPackages()}
+                  className="mt-sm rounded-full bg-primary px-lg"
+                >
+                  <Text className="font-label font-bold text-white">{t('common.retry', 'Retry')}</Text>
+                </TouchableOpacity>
+              </View>
+            ) : packageFeedState === 'loading' ? (
+              <View className="items-center rounded-xl bg-surface-container-lowest p-lg">
+                <ActivityIndicator size="small" color="#111316" />
+                <Text className="mt-sm font-body text-on-surface-variant">
+                  {t('marketplace.packagesLoading', 'Loading packages...')}
+                </Text>
+              </View>
+            ) : filteredPackages.map((product: any) => (
+              <TouchableOpacity
+                key={product.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${t('campaign.viewDetails', 'View Details')}: ${product.title}`}
+                onPress={() => setSelectedCampaign(normalizeOfferAsCampaignItem(product))}
+                className="mb-sm rounded-2xl border border-outline-variant bg-surface-container-lowest p-md"
+              >
+                <View className="flex-row items-center justify-between">
+                  <View className="flex-1 pr-md">
+                    <Text style={{ fontSize: ss(15) }} className="font-title font-bold text-on-surface">
+                      {product.title}
+                    </Text>
+                    <Text style={{ fontSize: ss(13) }} className="mt-xs font-body text-on-surface-variant">
+                      {product.benefit}
+                    </Text>
+                    <Text style={{ fontSize: ss(12) }} className="mt-xs font-body text-on-surface-variant">
+                      {product.validity}
+                    </Text>
+                  </View>
+                  <View className="items-end">
+                    <Text style={{ fontSize: ss(15) }} className="font-display font-black text-on-surface">
+                      {formatOfferPrice(product.price, product.currency, language)}
+                    </Text>
+                    <Text style={{ fontSize: ss(11) }} className="mt-xs font-label font-bold text-primary">
+                      {product.customer_action_enabled
+                        ? product.cta_label
+                        : t('campaign.viewDetails', 'View Details')}
+                    </Text>
+                  </View>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
+        {feedStates.campaigns === 'empty' && feedStates.offers === 'empty' && packageFeedState === 'empty' && (
           <View className="items-center rounded-2xl border border-outline-variant bg-surface-container-lowest px-lg py-xl">
             <Text style={{ fontSize: ss(16) }} className="font-title font-bold text-on-surface text-center">
               {t('marketplace.emptyTitle', 'No active offers right now')}

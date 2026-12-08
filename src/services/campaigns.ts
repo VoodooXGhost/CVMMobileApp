@@ -59,6 +59,7 @@ const CAMPAIGN_FAVORITES_KEY = 'campaign_favorites_v1';
 const CAMPAIGN_STATUS_KEY = 'campaign_last_actions_v1';
 export const CUSTOMER_CAMPAIGNS_FEED_PATHS = ['/api/v1/mobile/v1/campaigns'];
 export const CUSTOMER_OFFERS_FEED_PATHS = ['/api/v1/mobile/v1/offers'];
+export const STORE_PACKAGE_CATALOG_PATHS = ['/api/v1/mobile/v1/catalog/packages'];
 
 const safeParse = (raw: string | null) => {
   if (!raw) return null;
@@ -476,6 +477,29 @@ export const normalizeCustomerMarketplaceOffers = (raw: any) => {
   const source = unwrapMarketplacePayload(raw);
   const offers = Array.isArray(source.offers) ? source.offers : Array.isArray(source) ? source : [];
   return normalizeCustomerOffers(offers).map((offer, index) => normalizeCustomerOfferForDisplay(offer, index));
+};
+
+/**
+ * Store packages are CVM catalogue records, not campaign-feed fallbacks.
+ * Require stable source identifiers so action attempts can be attributed correctly.
+ */
+export const normalizeCustomerBundleCatalog = (raw: any) => {
+  const source = unwrapMarketplacePayload(raw);
+  const packages = Array.isArray(source.packages) ? source.packages : [];
+
+  return normalizeCustomerOffers(packages)
+    .filter((item) => {
+      const id = item?.offer_id ?? (Number.isSafeInteger(Number(item?.id)) ? item?.id : null);
+      const packageRef = item?.package_ref ?? item?.packageRef;
+      return id !== undefined && id !== null && Number(id) > 0 &&
+        packageRef !== undefined && packageRef !== null && String(packageRef).trim() !== '';
+    })
+    .map((item, index) => ({
+      ...normalizeCustomerOfferForDisplay(item, index),
+      id: String(item?.offer_id ?? item?.id),
+      package_ref: String(item?.package_ref ?? item?.packageRef),
+      item_kind: 'offer' as const,
+    }));
 };
 
 /** Do not let RTK Query's retained cache surface offers after a feed error. */

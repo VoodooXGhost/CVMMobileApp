@@ -58,9 +58,16 @@ export const useCampaignUssdAction = (screen: 'home' | 'marketplace') => {
       }
     };
 
+    const confirmationBody = [
+      t('campaign.confirmUssdBody', 'This action will open the Tmcel phone menu. The app will record your confirmed attempt first. Opening the menu does not confirm a purchase or activation.'),
+      item.action_payload.ussd_code
+        ? `${t('campaign.ussdTargetLabel', 'Tmcel USSD code')}: ${item.action_payload.ussd_code}`
+        : '',
+    ].filter(Boolean).join('\n\n');
+
     Alert.alert(
       t('campaign.confirmUssdTitle', 'Continue in the Tmcel phone menu?'),
-      t('campaign.confirmUssdBody', 'This action will open the Tmcel phone menu. The app will record your confirmed attempt first. Opening the menu does not confirm a purchase or activation.'),
+      confirmationBody,
       [
         { text: t('common.cancel', 'Cancel'), style: 'cancel' },
         { text: t('campaign.continueToUssd', 'Continue to phone menu'), onPress: () => { void continueToPhoneMenu(); } },
