@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, SafeAreaView, ScrollView, TouchableOpacity, Image, ActivityIndicator } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, View, Text, SafeAreaView, ScrollView, TouchableOpacity, Image, ActivityIndicator } from 'react-native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { MotiView } from 'moti';
 import { useGetCampaignsDataQuery, useGetCvmMarketplaceQuery, useGetStorePackageCatalogQuery } from '../services/apiSlice';
 import { track } from '../services/analytics';
@@ -37,6 +38,7 @@ import { useCampaignUssdAction } from '../hooks/useCampaignUssdAction';
  */
 const MarketplaceScreen = () => {
   const { language, t } = useI18n();
+  const isFocused = useIsFocused();
   const { data: marketplaceData, isLoading: offersAreLoading, isFetching: offersAreFetching, error: offersHaveError, refetch } = useGetCvmMarketplaceQuery();
   const { data: campaignFeed, isLoading: campaignsAreLoading, isFetching: campaignsAreFetching, error: campaignsHaveError, refetch: refetchCampaigns } = useGetCampaignsDataQuery();
   const { data: packageCatalog, isLoading: packagesAreLoading, isFetching: packagesAreFetching, error: packagesHaveError, refetch: refetchPackages } = useGetStorePackageCatalogQuery();
@@ -106,11 +108,27 @@ const MarketplaceScreen = () => {
     })),
   ];
 
-  const refreshFeeds = () => {
+  const refreshFeeds = useCallback(() => {
     void refetch();
     void refetchCampaigns();
     void refetchPackages();
-  };
+  }, [refetch, refetchCampaigns, refetchPackages]);
+
+  // Revalidate customer actions whenever the tab is revisited, not only after a manual retry.
+  useFocusEffect(useCallback(() => {
+    refreshFeeds();
+  }, [refreshFeeds]));
+
+  // A tab can remain mounted while Android backgrounds the app; refresh on resume when visible.
+  const appState = useRef(AppState.currentState);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      const resumed = appState.current !== 'active' && nextState === 'active';
+      appState.current = nextState;
+      if (resumed && isFocused) refreshFeeds();
+    });
+    return () => subscription.remove();
+  }, [isFocused, refreshFeeds]);
 
   useEffect(() => {
     track('screen_view', { name: 'marketplace' }, { screen: 'marketplace' });

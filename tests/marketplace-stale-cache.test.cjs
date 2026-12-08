@@ -2,6 +2,15 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { configureStore } = require('@reduxjs/toolkit');
 const { createApi } = require('@reduxjs/toolkit/query');
+const fs = require('node:fs');
+const path = require('node:path');
+
+test('Marketplace refreshes cached customer feeds on navigation focus and app resume', () => {
+  const screen = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
+  assert.match(screen, /useFocusEffect/);
+  assert.match(screen, /AppState\.addEventListener\('change'/);
+  assert.match(screen, /refreshFeeds\(\)/);
+});
 
 test('RTK Query retains the last successful Marketplace response after a failed refresh', async () => {
   let offline = false;

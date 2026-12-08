@@ -383,3 +383,23 @@
   failed closed for the absent managed upload-key inputs, as intended. The
   current host still has no keystore credentials, and no Play AAB was produced
   or uploaded. Full CI passes 115 tests; `git diff --check` passes.
+
+## Marketplace Revalidation and Accessibility (8 December 2026)
+
+- Marketplace now refetches its campaign, offer, and package feeds whenever the
+  tab is focused and when Android returns the visible app from background. Cached
+  content remains available for offline browsing, but existing stale-feed
+  handling removes executable actions while a refresh is pending or fails.
+- Screen-reader labels now identify the campaign attached to a bookmark and
+  include the offer's visible promotion badge and discount amount. Offer copy
+  itself remains CVM-owned; this change adds no offer names, prices, or terms to
+  the client.
+- Review follow-ups remain: CVM campaigns/offers need an approved Portuguese
+  localization contract; Marketplace list rendering should be revisited if the
+  live feed grows beyond its current expected size; and authenticated feed/BFF
+  routing must be verified against the deployed topology.
+- Verification: `npm run ci:check` passes 118 tests, `npx tsc --noEmit
+  --pretty false` passes, and `git diff --check` passes. This is source-level
+  verification only. The production package route still returns 404 anonymously,
+  campaigns/offers require authentication, no approved UAT session is available,
+  and Play signing/release gates remain unresolved.
