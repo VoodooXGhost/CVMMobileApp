@@ -82,7 +82,7 @@ test('Marketplace shows an explicit empty state at the package jump target', () 
   const translations = fs.readFileSync(path.join(__dirname, '../src/services/i18n.tsx'), 'utf8');
   assert.match(source, /packageFeedState === 'empty'[\s\S]*packagesEmpty/);
   assert.match(translations, /packagesEmpty:\s*'No public Tmcel packages are available right now\.'/);
-  assert.match(translations, /packagesEmpty:\s*'Nao ha pacotes publicos da Tmcel disponiveis neste momento\.'/);
+  assert.match(translations, /packagesEmpty:\s*'Não há pacotes públicos da Tmcel disponíveis neste momento\.'/);
 });
 
 test('Home distinguishes an empty saved-campaign filter from an empty live feed', () => {
@@ -401,6 +401,46 @@ test('Marketplace renders information-only service text without action controls 
   assert.match(screen, /serviceCopy\.debit_note/);
   assert.doesNotMatch(screen, /Linking\.openURL\(.*service|handleCampaignCustomerAction\(.*service|onPress=.*service\.channel_instructions/);
   assert.match(screen, /t\('marketplace\.informationOnly'/);
+});
+
+test('Marketplace screen-reader labels include the same offer value shown visually', () => {
+  const screen = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
+  const formatterSource = fs.readFileSync(path.join(__dirname, '../src/services/formatters.ts'), 'utf8');
+  const formatterCompiled = typescript.transpileModule(formatterSource, {
+    compilerOptions: { module: typescript.ModuleKind.CommonJS, target: typescript.ScriptTarget.ES2020 },
+  }).outputText;
+  const formatterModule = { exports: {} };
+  new Function('require', 'exports', 'module', formatterCompiled)(require, formatterModule.exports, formatterModule);
+
+  assert.match(screen, /buildMarketplaceOfferAccessibilityLabel\(/);
+  assert.equal(formatterModule.exports.buildMarketplaceOfferAccessibilityLabel({
+    actionLabel: 'View details', title: 'Malta M', benefit: '200 MB and 40 SMS',
+    price: 20, currency: 'MZN', validity: '3 days', language: 'en',
+  }), 'View details. Malta M. 200 MB and 40 SMS. MZN\u00a020.00. 3 days');
+});
+
+test('Marketplace service card renders the localized category and customer currency label', () => {
+  const screen = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
+  const formatterSource = fs.readFileSync(path.join(__dirname, '../src/services/formatters.ts'), 'utf8');
+  const formatterCompiled = typescript.transpileModule(formatterSource, {
+    compilerOptions: { module: typescript.ModuleKind.CommonJS, target: typescript.ScriptTarget.ES2020 },
+  }).outputText;
+  const formatterModule = { exports: {} };
+  new Function('require', 'exports', 'module', formatterCompiled)(require, formatterModule.exports, formatterModule);
+
+  assert.match(screen, /serviceCopy\.category_label/);
+  assert.match(screen, /formatServiceCurrency\(/);
+  assert.equal(formatterModule.exports.formatServiceCurrency(100, 'MZN', 'pt'), '100 MT');
+  assert.equal(formatterModule.exports.formatServiceCurrency(100, 'USD', 'pt'), '100 USD');
+});
+
+test('Marketplace Portuguese copy uses standard accents and the promo badge remains legible', () => {
+  const screen = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
+  const translations = fs.readFileSync(path.join(__dirname, '../src/services/i18n.tsx'), 'utf8');
+  assert.match(screen, /fontSize: ss\(11\).*product\.promo_badge/);
+  assert.match(translations, /emptyTitle: 'Não há ofertas ativas neste momento'/);
+  assert.match(translations, /informationServices: 'Serviços úteis da Tmcel'/);
+  assert.match(translations, /perTransfer: 'Por transferência:/);
 });
 
 test('Marketplace shows only one retry panel when the shared catalogue feed fails', () => {

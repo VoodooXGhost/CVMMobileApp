@@ -4,7 +4,7 @@ import { MotiView } from 'moti';
 import { useGetCampaignsDataQuery, useGetCvmMarketplaceQuery, useGetStorePackageCatalogQuery } from '../services/apiSlice';
 import { track } from '../services/analytics';
 import { useI18n } from '../services/i18n';
-import { formatOfferPrice } from '../services/formatters';
+import { buildMarketplaceOfferAccessibilityLabel, formatOfferPrice, formatServiceCurrency } from '../services/formatters';
 import { useResponsiveScale } from '../hooks/useResponsiveScale';
 import { useWindowSizeClass } from '../hooks/useWindowSizeClass';
 import { getResponsiveLayout, getResponsiveSpacing } from '../theme/responsive';
@@ -279,7 +279,7 @@ const MarketplaceScreen = () => {
                 >
                   {product.promo_badge && (
                     <View className="absolute top-2 left-2 bg-[#F0FDF4] px-2 py-0.5 rounded border border-[#22C55E]/10 z-10">
-                      <Text style={{ fontSize: ss(9) }} className="text-[#15803D] font-bold uppercase">{product.promo_badge}</Text>
+                      <Text style={{ fontSize: ss(11) }} className="text-[#15803D] font-bold uppercase">{product.promo_badge}</Text>
                     </View>
                   )}
 
@@ -318,7 +318,15 @@ const MarketplaceScreen = () => {
 
                     <TouchableOpacity
                       accessibilityRole="button"
-                      accessibilityLabel={`${product.customer_action_enabled ? (product.cta_label || t('campaign.continueViaTmcel', 'Continue via Tmcel')) : t('campaign.viewDetails', 'View Details')}: ${product.title}`}
+                      accessibilityLabel={buildMarketplaceOfferAccessibilityLabel({
+                        actionLabel: product.customer_action_enabled ? (product.cta_label || t('campaign.continueViaTmcel', 'Continue via Tmcel')) : t('campaign.viewDetails', 'View Details'),
+                        title: product.title,
+                        benefit: product.benefit,
+                        price: product.price,
+                        currency: product.currency,
+                        validity: product.validity,
+                        language,
+                      })}
                       style={{ minHeight: 48 }}
                       onPress={() => handleViewOffer(product)}
                       className="bg-primary rounded-lg justify-center items-center active:bg-primary-container"
@@ -372,7 +380,15 @@ const MarketplaceScreen = () => {
               <TouchableOpacity
                 key={product.id}
                 accessibilityRole="button"
-                accessibilityLabel={`${t('campaign.viewDetails', 'View Details')}: ${product.title}`}
+                accessibilityLabel={buildMarketplaceOfferAccessibilityLabel({
+                  actionLabel: t('campaign.viewDetails', 'View Details'),
+                  title: product.title,
+                  benefit: product.benefit,
+                  price: product.price,
+                  currency: product.currency,
+                  validity: product.validity,
+                  language,
+                })}
                 onPress={() => setSelectedCampaign(normalizeOfferAsCampaignItem(product))}
                 className="mb-sm rounded-2xl border border-outline-variant bg-surface-container-lowest p-md"
               >
@@ -448,23 +464,28 @@ const MarketplaceScreen = () => {
                     {t('marketplace.informationOnly', 'Information only')}
                   </Text>
                 </View>
+                {serviceCopy.category_label ? (
+                  <Text style={{ fontSize: ss(12) }} className="mb-xs font-label font-bold text-primary">
+                    {serviceCopy.category_label}
+                  </Text>
+                ) : null}
                 <Text className="mb-md font-body text-[13px] leading-5 text-on-surface-variant">{serviceCopy.summary}</Text>
                 <Text className="mb-xs font-label text-[12px] font-bold text-on-surface">{t('marketplace.serviceLimits', 'Transfer limits')}</Text>
                 <Text className="mb-xs font-body text-[12px] text-on-surface-variant">
                   {t('marketplace.perTransfer', 'Per transfer: {min}–{max} {currency}')
-                    .replace('{min}', String(service.limits.per_transfer_min))
-                    .replace('{max}', String(service.limits.per_transfer_max))
-                    .replace('{currency}', service.amount_currency)}
+                    .replace('{min}', formatServiceCurrency(service.limits.per_transfer_min, service.amount_currency, language))
+                    .replace('{max}', formatServiceCurrency(service.limits.per_transfer_max, service.amount_currency, language))
+                    .replace('{currency}', '')}
                 </Text>
                 <Text className="mb-xs font-body text-[12px] text-on-surface-variant">
                   {t('marketplace.dailyMaximum', 'Daily maximum: {amount} {currency}')
-                    .replace('{amount}', String(service.limits.daily_max))
-                    .replace('{currency}', service.amount_currency)}
+                    .replace('{amount}', formatServiceCurrency(service.limits.daily_max, service.amount_currency, language))
+                    .replace('{currency}', '')}
                 </Text>
                 <Text className="mb-md font-body text-[12px] text-on-surface-variant">
                   {t('marketplace.monthlyMaximum', 'Monthly maximum: {amount} {currency}')
-                    .replace('{amount}', String(service.limits.monthly_max))
-                    .replace('{currency}', service.amount_currency)}
+                    .replace('{amount}', formatServiceCurrency(service.limits.monthly_max, service.amount_currency, language))
+                    .replace('{currency}', '')}
                 </Text>
                 <Text className="mb-xs font-label text-[12px] font-bold text-on-surface">{t('marketplace.ussdInstructions', 'USSD instructions')}</Text>
                 <Text selectable className="mb-sm font-body text-[12px] leading-5 text-on-surface-variant">{serviceCopy.channel_instructions.ussd}</Text>

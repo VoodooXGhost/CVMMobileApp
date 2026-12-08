@@ -41,3 +41,35 @@ export const formatOfferPrice = (value: unknown, currency: unknown, language: Ap
   if (unit === 'POINTS') return `${formattedValue} ${language === 'pt' ? 'pontos' : 'points'}`;
   return unit ? `${formattedValue} ${unit}` : formattedValue;
 };
+
+/** Uses customer-facing Meticais notation while retaining the API's currency code upstream. */
+export const formatServiceCurrency = (value: unknown, currency: unknown, language: AppLanguage = 'en') => {
+  const numericValue = typeof value === 'number'
+    ? value
+    : typeof value === 'string'
+      ? Number(value.replace(/[^0-9.-]/g, ''))
+      : Number.NaN;
+  if (!Number.isFinite(numericValue)) return '';
+
+  const locale = currencyLocaleByLanguage[language];
+  const formattedValue = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(numericValue);
+  const unit = typeof currency === 'string' ? currency.trim().toUpperCase() : '';
+  return unit === 'MZN' ? `${formattedValue} MT` : unit ? `${formattedValue} ${unit}` : formattedValue;
+};
+
+/** Explicit accessibility labels replace descendant text, so include the offer's visible value. */
+export const buildMarketplaceOfferAccessibilityLabel = (offer: {
+  actionLabel: string;
+  title?: unknown;
+  benefit?: unknown;
+  price?: unknown;
+  currency?: unknown;
+  validity?: unknown;
+  language?: AppLanguage;
+}) => {
+  const price = formatOfferPrice(offer.price, offer.currency, offer.language);
+  return [offer.actionLabel, offer.title, offer.benefit, price, offer.validity]
+    .filter((part): part is string => typeof part === 'string' && part.trim().length > 0)
+    .map((part) => part.trim())
+    .join('. ');
+};
