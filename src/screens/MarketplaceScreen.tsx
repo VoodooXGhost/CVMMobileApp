@@ -394,6 +394,10 @@ const MarketplaceScreen = () => {
                       <Text style={{ fontSize: readableDetailTextSize(14) }} className="font-body text-on-surface-variant mb-sm">
                         {t('campaign.notAvailable', 'Not currently available.')}
                       </Text>
+                    ) : product.display_only ? (
+                      <Text style={{ fontSize: readableDetailTextSize(14) }} className="font-body text-on-surface-variant mb-sm">
+                        {t('campaign.eligibilityMayApply', 'Eligibility may apply.')}
+                      </Text>
                     ) : null}
 
                     <TouchableOpacity
@@ -486,12 +490,22 @@ const MarketplaceScreen = () => {
                     <Text style={{ fontSize: ss(15) }} className="font-title font-bold text-on-surface">
                       {product.title}
                     </Text>
+                    {product.display_only ? (
+                      <Text style={{ fontSize: readableDetailTextSize(12) }} className="mt-xs font-label font-bold text-primary">
+                        {t('marketplace.informationOnly', 'Information only')}
+                      </Text>
+                    ) : null}
                     <Text style={{ fontSize: readableDetailTextSize(14) }} className="mt-xs font-body text-on-surface-variant">
                       {product.benefit}
                     </Text>
                     <Text style={{ fontSize: readableDetailTextSize(14) }} className="mt-xs font-body text-on-surface-variant">
                       {product.validity}
                     </Text>
+                    {product.display_only && product.customer_eligible === null ? (
+                      <Text style={{ fontSize: readableDetailTextSize(14) }} className="mt-xs font-body text-on-surface-variant">
+                        {t('campaign.eligibilityMayApply', 'Eligibility may apply.')}
+                      </Text>
+                    ) : null}
                     {product.customer_copy_is_fallback ? (
                       <Text accessibilityRole="alert" style={{ fontSize: readableDetailTextSize(14) }} className="mt-xs font-body text-on-surface-variant">
                         {t('campaign.translationUnavailable', 'This item is shown in a fallback language. Activation is disabled until Tmcel provides complete copy in your selected language.')}
@@ -534,7 +548,7 @@ const MarketplaceScreen = () => {
                 </TouchableOpacity>
               </View>
             ) : servicesFeedState === 'loading' ? (
-              <View accessibilityRole="progressbar" className="items-center rounded-xl bg-surface-container-lowest p-lg">
+              <View accessibilityRole="progressbar" accessibilityLabel={t('marketplace.servicesLoading', 'Loading service information...')} className="items-center rounded-xl bg-surface-container-lowest p-lg">
                 <ActivityIndicator size="small" color="#111316" />
                 <Text className="mt-sm font-body text-on-surface-variant">{t('marketplace.servicesLoading', 'Loading service information...')}</Text>
               </View>

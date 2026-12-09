@@ -326,6 +326,17 @@ test('campaign cards show CVM price and validity only when supplied', () => {
   assert.match(card, /campaign\.validity \?/);
 });
 
+test('display-only campaign cards clearly label browse-only status and unknown eligibility', () => {
+  const card = fs.readFileSync(path.join(__dirname, '../src/components/CampaignCard.tsx'), 'utf8');
+  const detail = fs.readFileSync(path.join(__dirname, '../src/components/CampaignDetailModal.tsx'), 'utf8');
+  const marketplace = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
+  assert.match(card, /campaign\.display_only[\s\S]*marketplace\.informationOnly/);
+  assert.match(card, /campaign\.customer_eligible === null[\s\S]*campaign\.eligibilityMayApply/);
+  assert.match(detail, /campaign\.display_only[\s\S]*marketplace\.informationOnly/);
+  assert.match(marketplace, /product\.display_only[\s\S]*marketplace\.informationOnly/);
+  assert.match(marketplace, /product\.display_only && product\.customer_eligible === null[\s\S]*campaign\.eligibilityMayApply/);
+});
+
 test('campaign customer terms and expiry retain a readable minimum size', () => {
   const card = fs.readFileSync(path.join(__dirname, '../src/components/CampaignCard.tsx'), 'utf8');
   assert.match(card, /fontSize: Math\.max\(14, ss\(14\)\), color: Colors\.on_surface_variant, marginBottom: ss\(12\), lineHeight: Math\.max\(20, ss\(20\)\)/);
@@ -854,6 +865,41 @@ test('Store hides packages when customer eligibility is not explicitly confirmed
   assert.deepEqual(packages, []);
 });
 
+test('Store shows explicitly display-only packages with unknown eligibility and disables every action', () => {
+  const packages = normalizeCustomerBundleCatalog({ packages: [
+    {
+      id: 59, offer_id: 59, package_ref: 'tmcel:malta-m:10', title: 'Malta M 10MT',
+      description: 'CVM description', benefit: 'CVM benefits', validity: 'CVM validity',
+      price: 10, currency: 'MZN', status: 'display_only', publication_status: 'display_only',
+      display_only: true, visible_to_mobile: true,
+      eligibility: { status: 'unknown', is_eligible: null },
+      customer_action: { type: 'purchase', enabled: true, customer_safe: true, payload: { package_ref: 'tmcel:malta-m:10', amount: 10 } },
+      is_purchasable: true, package_ref: 'tmcel:malta-m:10', price: 10,
+    },
+    {
+      id: 61, offer_id: 61, package_ref: 'tmcel:netgiro:50', title: 'NetGiro 50MT',
+      description: 'CVM description', benefit: 'CVM benefits', validity: 'CVM validity',
+      price: 50, currency: 'MZN', status: 'active', publication_status: 'review_required',
+      visible_to_mobile: true, eligibility: { status: 'unknown', is_eligible: null },
+    },
+    {
+      id: 60, offer_id: 60, package_ref: 'tmcel:malta-m:20', title: 'Unmarked package',
+      description: 'CVM description', benefit: 'CVM benefits', validity: 'CVM validity',
+      price: 20, currency: 'MZN', status: 'active', visible_to_mobile: true,
+      eligibility: { status: 'unknown', is_eligible: null },
+    },
+  ] });
+
+  assert.deepEqual(packages.map((item) => item.id), ['59', '61']);
+  assert.equal(packages[0].display_only, true);
+  assert.equal(packages[0].customer_eligible, null);
+  assert.equal(packages[0].customer_action_enabled, false);
+  assert.equal(packages[0].action_type, 'none');
+  assert.deepEqual(packages[0].action_payload, {});
+  assert.equal(packages[0].is_purchasable, false);
+  assert.equal(packages[0].purchase_package_ref, undefined);
+});
+
 test('Marketplace shows only one retry panel when the shared catalogue feed fails', () => {
   const screen = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
   const translations = fs.readFileSync(path.join(__dirname, '../src/services/i18n.tsx'), 'utf8');
@@ -918,6 +964,22 @@ test('keeps active campaigns and does not expose lifecycle labels as categories'
   assert.equal(feed.campaigns.length, 2);
   assert.equal(feed.campaigns[0].category, 'Campaign');
   assert.equal(feed.campaigns[1].category, 'retention');
+});
+
+test('keeps explicitly display-only campaigns with unknown eligibility visible and non-actionable', () => {
+  const feed = normalizeCampaignFeed({ campaigns: [{
+    id: 'campaign-display-only', title: 'Malta M', summary: 'CVM description', benefit: 'CVM benefit',
+    status: 'display_only', publication_status: 'display_only', display_only: true,
+    visible_to_mobile: true, eligibility: { status: 'unknown', is_eligible: null },
+    customer_action: { enabled: true, customer_safe: true, type: 'ussd', payload: { ussd_code: '*123#' } },
+  }] });
+
+  assert.equal(feed.campaigns.length, 1);
+  assert.equal(feed.campaigns[0].display_only, true);
+  assert.equal(feed.campaigns[0].customer_eligible, null);
+  assert.equal(feed.campaigns[0].customer_action_enabled, false);
+  assert.equal(feed.campaigns[0].action_type, 'none');
+  assert.deepEqual(feed.campaigns[0].action_payload, {});
 });
 
 test('filters non-live and expired offers before normalizing customer cards', () => {

@@ -28,6 +28,7 @@ export interface CampaignItem {
   category: string;
   priority: string;
   status: string;
+  display_only?: boolean;
   expiry: string;
   eligibility: string;
   customer_eligible: boolean | null;
@@ -278,6 +279,11 @@ const normalizeStatus = (item: any) => {
   return LIFECYCLE_STATUSES.has(categoryStatus) ? categoryStatus : '';
 };
 
+/** Only explicit CVM publication markers may relax live-status filtering for browsing. */
+const isCvmDisplayOnly = (item: any) =>
+  item?.display_only === true ||
+  ['display_only', 'review_required'].includes(safeText(item?.publication_status, '').toLowerCase());
+
 const isNotExpiredOrScheduled = (item: any) => {
   const expiry = item?.expiry ?? item?.expires_at ?? item?.end_date ?? item?.ends_at;
   if (expiry) {
@@ -323,11 +329,12 @@ const isDeactivatedMoneyOrLoyaltyOffer = (item: any) => {
 export const isCustomerVisibleOffer = (item: any) => {
   const status = normalizeStatus(item);
   const activeFlag = item?.is_active === true || item?.active === true;
+  const displayOnly = isCvmDisplayOnly(item);
   return (
     hasCustomerVisibility(item) &&
     item?.is_active !== false &&
     item?.active !== false &&
-    (ACTIVE_STATUSES.has(status) || (!status && activeFlag)) &&
+    (ACTIVE_STATUSES.has(status) || (!status && activeFlag) || (displayOnly && !HIDDEN_STATUSES.has(status))) &&
     !hasHiddenLifecycleMarker(item) &&
     normalizeEligibility(item) !== false &&
     !isDeactivatedMoneyOrLoyaltyOffer(item) &&
@@ -442,6 +449,7 @@ const hasPositiveNumericCvmId = (value: any) => {
 export const isCustomerVisibleCampaign = (item: any) => {
   const status = normalizeStatus(item);
   const activeFlag = item?.is_active === true || item?.active === true;
+  const displayOnly = isCvmDisplayOnly(item);
   const rawType = safeText(item?.type, '').toLowerCase();
   const rawCategory = safeText(item?.category, '').toLowerCase();
   const isExplicitlyHidden =
@@ -454,7 +462,7 @@ export const isCustomerVisibleCampaign = (item: any) => {
     normalizeEligibility(item) === false;
 
   if (isExplicitlyHidden) return false;
-  return (ACTIVE_STATUSES.has(status) || (!status && activeFlag)) &&
+  return (ACTIVE_STATUSES.has(status) || (!status && activeFlag) || (displayOnly && !HIDDEN_STATUSES.has(status))) &&
     isNotExpiredOrScheduled(item) &&
     hasCampaignCustomerTerms(item);
 };
@@ -462,7 +470,8 @@ export const isCustomerVisibleCampaign = (item: any) => {
 export const normalizeCampaignItem = (item: any, index = 0): CampaignItem => {
   const customerAction = safeObject(item?.customer_action);
   const actionPayload = safeObject(item?.action_payload ?? customerAction.payload);
-  const explicitlyEnabled = resolveCustomerActionEnabled(item);
+  const displayOnly = isCvmDisplayOnly(item);
+  const explicitlyEnabled = !displayOnly && resolveCustomerActionEnabled(item);
   const candidateActionType = safeText(customerAction.type ?? item?.action_type, 'none') as CampaignActionType;
   const actionType = explicitlyEnabled ? candidateActionType : 'none';
   const eligibleUssdAction =
@@ -516,6 +525,7 @@ export const normalizeCampaignItem = (item: any, index = 0): CampaignItem => {
     category,
     priority: safeText(item?.priority, 'normal'),
     status: normalizeStatus(item),
+    display_only: displayOnly,
     expiry: safeText(item?.expiry ?? item?.expires_at ?? item?.end_date ?? item?.ends_at, ''),
     eligibility: customerEligibility === true ? 'Available to you.' : customerEligibility === false ? 'Not currently available.' : 'Eligibility may apply.',
     customer_eligible: customerEligibility,
@@ -584,6 +594,7 @@ export const normalizeOfferAsCampaignItem = (item: any, index = 0): CampaignItem
 
 export const normalizeCustomerOfferForDisplay = (item: any, index = 0) => {
   const normalized = normalizeOfferAsCampaignItem(item, index);
+  const displayOnly = isCvmDisplayOnly(item);
   const price = customerPrice(item);
   const currency = customerCurrency(item);
   // Keep only the validated USSD payload so details normalization cannot lose approval state.
@@ -603,6 +614,7 @@ export const normalizeCustomerOfferForDisplay = (item: any, index = 0) => {
     benefit: normalized.benefit,
     category: normalized.category,
     status: normalized.status,
+    display_only: displayOnly,
     is_active: item?.is_active ?? item?.active,
     visible_to_mobile: item?.visible_to_mobile ?? item?.customer_visible ?? item?.mobile_visible,
     eligibility: item?.eligibility,
@@ -651,8 +663,8 @@ export const normalizeCustomerBundleCatalog = (raw: any) => {
   const packages = source.packages;
 
   return normalizeCustomerOffers(packages)
-    // Catalogue entries can be audience-scoped; unknown eligibility is not public approval.
-    .filter((item) => normalizeEligibility(item) === true)
+    // Only a CVM-published browse-only row may appear without confirmed eligibility.
+    .filter((item) => normalizeEligibility(item) === true || (isCvmDisplayOnly(item) && normalizeEligibility(item) === null))
     .filter((item) => {
       const id = item?.offer_id ?? (Number.isSafeInteger(Number(item?.id)) ? item?.id : null);
       const packageRef = item?.package_ref ?? item?.packageRef;
@@ -661,6 +673,15 @@ export const normalizeCustomerBundleCatalog = (raw: any) => {
     })
     .map((item, index) => ({
       ...normalizeCustomerOfferForDisplay(item, index),
+      ...(isCvmDisplayOnly(item) ? {
+        customer_action_enabled: false,
+        action_type: 'none' as const,
+        action_payload: {},
+        customer_action: undefined,
+        is_purchasable: false,
+        purchase_package_ref: undefined,
+        purchase_amount: undefined,
+      } : {}),
       id: String(item?.offer_id ?? item?.id),
       package_ref: String(item?.package_ref ?? item?.packageRef),
       item_kind: 'offer' as const,

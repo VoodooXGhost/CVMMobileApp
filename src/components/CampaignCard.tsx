@@ -44,13 +44,18 @@ export default function CampaignCard({ campaign, onPressAction, onToggleSave }: 
     }}>
       {/* Top Header Row */}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: ss(8) }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: rs(6) }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: rs(6), flexWrap: 'wrap', flex: 1 }}>
           <View style={{ padding: rs(6), borderRadius: rs(8), backgroundColor: getCategoryColor() }}>
             <Tag size={rs(18)} color="#111316" />
           </View>
           <Text style={{ fontSize: ss(11), fontWeight: '700', color: Colors.on_surface_variant, textTransform: 'uppercase' }}>
             {translateCampaignCategory(campaign.category, t)}
           </Text>
+          {campaign.display_only ? (
+            <Text accessibilityLabel={t('marketplace.informationOnly', 'Information only')} style={{ fontSize: ss(11), fontWeight: '700', color: Colors.primary }}>
+              {t('marketplace.informationOnly', 'Information only')}
+            </Text>
+          ) : null}
         </View>
 
         <TouchableOpacity
@@ -81,6 +86,11 @@ export default function CampaignCard({ campaign, onPressAction, onToggleSave }: 
       {campaign.benefit ? (
         <Text style={{ fontSize: Math.max(14, ss(14)), color: Colors.primary, marginBottom: ss(12), fontWeight: '700', lineHeight: Math.max(20, ss(20)) }}>
           {campaign.benefit}
+        </Text>
+      ) : null}
+      {campaign.display_only && campaign.customer_eligible === null ? (
+        <Text style={{ fontSize: Math.max(14, ss(14)), color: Colors.on_surface_variant, marginBottom: ss(12) }}>
+          {t('campaign.eligibilityMayApply', 'Eligibility may apply.')}
         </Text>
       ) : null}
       {((campaign.price !== undefined && campaign.price !== null && campaign.currency) || campaign.validity || campaign.time_window) ? (

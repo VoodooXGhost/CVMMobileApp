@@ -51,7 +51,7 @@ export default function CampaignDetailModal({ visible, onClose, campaign, onCust
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false}>
-            <Text style={{ fontSize: ss(20), fontWeight: '700', color: Colors.primary, marginBottom: ss(8) }}>
+            <Text accessibilityRole="header" style={{ fontSize: ss(20), fontWeight: '700', color: Colors.primary, marginBottom: ss(8) }}>
               {campaign.title}
             </Text>
 
@@ -64,6 +64,12 @@ export default function CampaignDetailModal({ visible, onClose, campaign, onCust
             {campaign.customer_copy_is_fallback ? (
               <Text accessibilityRole="alert" style={{ fontSize: Math.max(14, ss(14)), color: Colors.on_surface_variant, marginBottom: ss(12) }}>
                 {t('campaign.translationUnavailable', 'This item is shown in a fallback language. Activation is disabled until Tmcel provides complete copy in your selected language.')}
+              </Text>
+            ) : null}
+
+            {campaign.display_only ? (
+              <Text accessibilityRole="summary" style={{ fontSize: Math.max(14, ss(14)), color: Colors.on_surface_variant, marginBottom: ss(12) }}>
+                {t('marketplace.informationOnly', 'Information only')}
               </Text>
             ) : null}
 
