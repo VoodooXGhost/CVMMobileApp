@@ -982,6 +982,25 @@ test('keeps explicitly display-only campaigns with unknown eligibility visible a
   assert.deepEqual(feed.campaigns[0].action_payload, {});
 });
 
+test('keeps display-only CVM offers visible and strips all activation data', () => {
+  const offers = normalizeCustomerMarketplaceOffers({ offers: [{
+    id: 'offer-display-only', title: 'Tmcel offer', summary: 'CVM summary', benefit: '2GB',
+    validity: '1 day', price: 50, currency: 'MZN', status: 'display_only',
+    publication_status: 'display_only', display_only: true, visible_to_mobile: true,
+    eligibility: { status: 'unknown', is_eligible: null },
+    customer_action: { enabled: true, customer_safe: true, type: 'ussd', payload: { ussd_code: '*123#' } },
+    is_purchasable: true, purchase_package_ref: 'unsafe-package',
+  }] });
+
+  assert.equal(offers.length, 1);
+  assert.equal(offers[0].display_only, true);
+  assert.equal(offers[0].customer_eligible, null);
+  assert.equal(offers[0].customer_action_enabled, false);
+  assert.equal(offers[0].action_type, 'none');
+  assert.deepEqual(offers[0].action_payload, {});
+  assert.equal(offers[0].customer_action, undefined);
+});
+
 test('filters non-live and expired offers before normalizing customer cards', () => {
   const offers = normalizeCustomerOffers([
     { id: 'live', title: 'Live data offer', description: 'Data bundle for 1 day', benefit: '2GB data', validity: '1 day', price: 20, currency: 'MZN', status: 'running', category: 'data', visible_to_mobile: true, is_eligible: true },

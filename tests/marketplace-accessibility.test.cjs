@@ -40,3 +40,19 @@ test('campaign bookmark label identifies the campaign being saved', () => {
 
   assert.match(campaignCard, /accessibilityLabel=\{`\$\{campaign\.saved \? t\('home\.removeSavedCampaign'[\s\S]*campaign\.title/);
 });
+
+test('display-only CVM offers are labeled on Marketplace and Home offer cards', () => {
+  const marketplace = fs.readFileSync(
+    path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'),
+    'utf8',
+  );
+  const home = fs.readFileSync(
+    path.join(__dirname, '../src/screens/HomeScreen.tsx'),
+    'utf8',
+  );
+
+  assert.match(marketplace, /product\.display_only \?\s*\([\s\S]*?marketplace\.informationOnly/);
+  assert.equal((home.match(/accessibilityLabel=\{`\$\{offer\.display_only \?/g) ?? []).length, 2);
+  assert.match(home, /offer\.display_only \?\s*\([\s\S]*?marketplace\.informationOnly/);
+  assert.match(marketplace, /actionLabel: product\.display_only[\s\S]*marketplace\.informationOnly/);
+});

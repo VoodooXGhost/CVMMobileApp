@@ -363,6 +363,11 @@ const MarketplaceScreen = () => {
                     <Text style={{ fontSize: ss(13) }} className="font-title font-black text-on-surface mb-1">
                       {product.title}
                     </Text>
+                    {product.display_only ? (
+                      <Text accessibilityLabel={t('marketplace.informationOnly', 'Information only')} style={{ fontSize: readableDetailTextSize(12) }} className="mb-sm font-label font-bold text-primary">
+                        {t('marketplace.informationOnly', 'Information only')}
+                      </Text>
+                    ) : null}
                     {product.discount_pct && (
                       <Text style={{ fontSize: ss(11) }} className="text-secondary font-bold mb-2">
                         {product.discount_pct}% {t('marketplace.discountSuffix', 'OFF')}
@@ -403,7 +408,9 @@ const MarketplaceScreen = () => {
                     <TouchableOpacity
                       accessibilityRole="button"
                       accessibilityLabel={buildMarketplaceOfferAccessibilityLabel({
-                        actionLabel: t('campaign.viewDetails', 'View Details'),
+                        actionLabel: product.display_only
+                          ? `${t('marketplace.informationOnly', 'Information only')}. ${t('campaign.viewDetails', 'View Details')}`
+                          : t('campaign.viewDetails', 'View Details'),
                         title: product.title,
                         promoBadge: product.promo_badge,
                         discountPercent: product.discount_pct,

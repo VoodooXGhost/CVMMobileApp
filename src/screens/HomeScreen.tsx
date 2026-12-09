@@ -761,7 +761,7 @@ const HomeScreen = () => {
                 >
                   <TouchableOpacity
                     accessibilityRole="button"
-                    accessibilityLabel={`${t('campaign.viewDetails', 'View Details')}: ${offer.title}`}
+                    accessibilityLabel={`${offer.display_only ? `${t('marketplace.informationOnly', 'Information only')}. ` : ''}${t('campaign.viewDetails', 'View Details')}: ${offer.title}`}
                     style={{ minHeight: 48 }}
                     className="flex-row items-center flex-1"
                     onPress={() => openOfferDetails(offer, 'home_marketplace_picks')}
@@ -771,6 +771,11 @@ const HomeScreen = () => {
                         <Text style={{ fontSize: ss(14) }} className="font-title font-bold text-on-surface" numberOfLines={1}>
                           {offer.title}
                         </Text>
+                        {offer.display_only ? (
+                          <Text accessibilityLabel={t('marketplace.informationOnly', 'Information only')} style={{ fontSize: ss(11) }} className="font-label font-bold text-primary mt-1">
+                            {t('marketplace.informationOnly', 'Information only')}
+                          </Text>
+                        ) : null}
                         <Text style={{ fontSize: ss(12) }} className="font-label text-primary mt-1 font-semibold">
                           {formatOfferPrice(offer.price, offer.currency, language)}
                         </Text>
@@ -849,11 +854,16 @@ const HomeScreen = () => {
                   <TouchableOpacity
                     key={`filtered-${offer.id}`}
                     accessibilityRole="button"
-                    accessibilityLabel={`${t('campaign.viewDetails', 'View Details')}: ${offer.title}`}
+                    accessibilityLabel={`${offer.display_only ? `${t('marketplace.informationOnly', 'Information only')}. ` : ''}${t('campaign.viewDetails', 'View Details')}: ${offer.title}`}
                     onPress={() => openOfferDetails(offer, 'home_offer_search')}
                     className="bg-surface-container-lowest rounded-md p-md mb-sm shadow-sm"
                   >
                     <Text style={{ fontSize: ss(14) }} className="font-title font-bold text-on-surface">{offer.title}</Text>
+                    {offer.display_only ? (
+                      <Text accessibilityLabel={t('marketplace.informationOnly', 'Information only')} style={{ fontSize: ss(11) }} className="font-label font-bold text-primary mt-1">
+                        {t('marketplace.informationOnly', 'Information only')}
+                      </Text>
+                    ) : null}
                     <Text style={{ fontSize: ss(12) }} className="font-label text-primary mt-1 font-semibold">
                       {formatOfferPrice(offer.price, offer.currency, language)}
                     </Text>
