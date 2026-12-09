@@ -46,7 +46,8 @@ export interface CampaignItem {
   action_type: CampaignActionType;
   action_payload: CampaignActionPayload;
   customer_action_enabled: boolean;
-  customer_action_unavailable_reason?: 'stale' | 'removed' | 'not_approved';
+  customer_action_unavailable_reason?: 'stale' | 'removed' | 'not_approved' | 'localization_missing';
+  customer_copy_is_fallback?: boolean;
   is_purchasable: boolean;
   purchase_package_ref?: string;
   purchase_amount?: number;
@@ -172,9 +173,25 @@ export const applyCustomerLocalization = <T extends Record<string, any>>(
   const fallback = requested || (defaultLocale && defaultLocale !== requestedLocale
     ? completeCustomerLocalization(item, localizations[defaultLocale])
     : null);
-  if (!fallback) return item;
+  if (!fallback) {
+    return {
+      ...item,
+      customer_copy_is_fallback: true,
+      ...(item.customer_action_enabled
+        ? {
+            customer_action_enabled: false,
+            action_type: 'none',
+            action_payload: {},
+            customer_action: undefined,
+            customer_action_unavailable_reason: 'localization_missing' as const,
+          }
+        : {}),
+    } as T;
+  }
 
-  const actionFields = item.customer_action_enabled
+  const isLanguageFallback = Boolean(!requested && defaultLocale && defaultLocale !== requestedLocale);
+
+  const actionFields = item.customer_action_enabled && !isLanguageFallback
     ? {
         cta_label: fallback.actionLabel,
         ...(item.menu_instructions && fallback.actionInstructions
@@ -190,6 +207,16 @@ export const applyCustomerLocalization = <T extends Record<string, any>>(
     : {};
   return {
     ...item,
+    customer_copy_is_fallback: isLanguageFallback,
+    ...(isLanguageFallback && item.customer_action_enabled
+      ? {
+          customer_action_enabled: false,
+          action_type: 'none' as const,
+          action_payload: {},
+          customer_action: undefined,
+          customer_action_unavailable_reason: 'localization_missing' as const,
+        }
+      : {}),
     title: fallback.title,
     summary: fallback.summary,
     ...(Object.hasOwn(item, 'description') ? { description: fallback.summary } : {}),
@@ -510,6 +537,10 @@ export const normalizeCampaignItem = (item: any, index = 0): CampaignItem => {
     allowed_payment_providers: allowedProviders.length > 0 ? (allowedProviders as Array<'emola' | 'mkesh'>) : ['emola', 'mkesh'],
     saved: Boolean(item?.saved ?? false),
     last_action_status: (item?.last_action_status as CampaignLastActionStatus) ?? 'idle',
+    customer_copy_is_fallback: Boolean(item?.customer_copy_is_fallback),
+    ...(item?.customer_action_unavailable_reason
+      ? { customer_action_unavailable_reason: item.customer_action_unavailable_reason }
+      : {}),
     default_locale: safeText(item?.default_locale, ''),
     localizations: safeObject(item?.localizations),
   };
@@ -602,7 +633,9 @@ export const normalizeCustomerMarketplaceOffers = (raw: any) => {
   if (!Array.isArray(source.offers)) {
     throw new Error('Invalid CVM offers response: offers must be an array.');
   }
-  const offers = source.offers;
+  const offers = source.offers.filter((item: any) =>
+    hasStableCvmItemId(item?.offer_id ?? item?.id),
+  );
   return normalizeCustomerOffers(offers).map((offer, index) => normalizeCustomerOfferForDisplay(offer, index));
 };
 
@@ -767,7 +800,9 @@ export const translateCampaignCategory = (
   translate: (key: string, fallback?: string) => string,
 ) => {
   const label = safeText(category, '');
-  return label ? translate(`campaign.categories.${label.toLowerCase()}`, label) : '';
+  if (!label) return '';
+  const translated = translate(`campaign.categories.${label.toLowerCase()}`, '');
+  return translated || translate('campaign.categories.other', 'Other');
 };
 
 export const formatCampaignExpiry = (value: string, language: 'en' | 'pt') => {

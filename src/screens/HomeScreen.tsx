@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -11,7 +11,9 @@ import {
   Modal,
   RefreshControl,
   Platform,
+  AppState,
 } from 'react-native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { MotiView } from 'moti';
 import { useAuth } from '../services/auth.context';
 import { 
@@ -67,6 +69,7 @@ const HomeScreen = () => {
   const { language, t } = useI18n();
   const { user } = useAuth();
   const navigation = useNavigation<any>();
+  const isFocused = useIsFocused();
   const { data: response, isLoading, isFetching, error, refetch } = useGetHomeDataQuery();
   const { data: airtimeBalanceResponse, isFetching: isAirtimeBalanceFetching, refetch: refetchAirtimeBalance } = useGetAirtimeBalanceQuery(undefined, {
     refetchOnMountOrArgChange: true,
@@ -95,6 +98,28 @@ const HomeScreen = () => {
   const [isNotifRefreshing, setIsNotifRefreshing] = useState(false);
   const [isNotifLoading, setIsNotifLoading] = useState(false);
   const [notifImpressionIds, setNotifImpressionIds] = useState<Record<string, boolean>>({});
+
+  // Revalidate account-scoped customer actions whenever Home returns to the foreground.
+  const refreshCustomerFeeds = useCallback(() => {
+    void refetch();
+    void refetchAirtimeBalance();
+    void refetchCampaigns();
+    void refetchMarketplace();
+  }, [refetch, refetchAirtimeBalance, refetchCampaigns, refetchMarketplace]);
+
+  useFocusEffect(useCallback(() => {
+    refreshCustomerFeeds();
+  }, [refreshCustomerFeeds]));
+
+  const appState = useRef(AppState.currentState);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      const resumed = appState.current !== 'active' && nextState === 'active';
+      appState.current = nextState;
+      if (resumed && isFocused) refreshCustomerFeeds();
+    });
+    return () => subscription.remove();
+  }, [isFocused, refreshCustomerFeeds]);
   
   const { ss, rs } = useResponsiveScale();
   const { sizeClass } = useWindowSizeClass();
@@ -653,6 +678,11 @@ const HomeScreen = () => {
                       {campaign.summary ? (
                         <Text style={{ fontSize: ss(14) }} className="font-body text-on-surface-variant mt-1 leading-[20px]">
                           {campaign.summary}
+                        </Text>
+                      ) : null}
+                      {campaign.customer_copy_is_fallback ? (
+                        <Text accessibilityRole="alert" style={{ fontSize: Math.max(14, ss(14)) }} className="mt-sm font-body text-on-surface-variant">
+                          {t('campaign.translationUnavailable', 'This item is shown in a fallback language. Activation is disabled until Tmcel provides complete copy in your selected language.')}
                         </Text>
                       ) : null}
                       <Text style={{ fontSize: ss(12) }} className="font-label text-on-surface-variant opacity-70 mt-2">

@@ -24,6 +24,27 @@ test('Rewards does not advertise a hardcoded referral code or unserved quest rew
   assert.doesNotMatch(rewards, /<QuestRow\b/);
 });
 
+test('Rewards never treats ordinary offers as a YM redemption catalogue', () => {
+  const rewardsPath = path.join(__dirname, '../src/screens/RewardsScreen.tsx');
+  const rewards = fs.readFileSync(rewardsPath, 'utf8');
+
+  assert.doesNotMatch(rewards, /useGetOffersDataQuery|useRedeemOfferMutation|handleRedeem|RewardCatalogCard/);
+  assert.match(rewards, /rewards\.catalogUnavailable/);
+});
+
+test('Airtime purchase presets do not fall back to legacy shop data', () => {
+  const apiSlice = fs.readFileSync(path.join(__dirname, '../src/services/apiSlice.ts'), 'utf8');
+  const bundlesQuery = apiSlice.slice(apiSlice.indexOf('getBundlesData:'), apiSlice.indexOf('getGamesData:'));
+
+  assert.match(bundlesQuery, /\/api\/v1\/mobile\/v1\/bundles/);
+  assert.doesNotMatch(bundlesQuery, /\/api\/shop|CUSTOMER_OFFERS_FEED_PATHS/);
+});
+
+test('The CI typecheck script runs TypeScript, not only Expo configuration', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '../package.json'), 'utf8'));
+  assert.match(manifest.scripts.typecheck, /tsc --noEmit/);
+});
+
 test('spin wheel never invents prize slices or substitutes a missing CVM prize', () => {
   const spinPath = path.join(__dirname, '../src/components/SpinWheelModal.tsx');
   const spin = fs.readFileSync(spinPath, 'utf8');

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, View, Text, SafeAreaView, ScrollView, TouchableOpacity, Image, ActivityIndicator } from 'react-native';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { MotiView } from 'moti';
+import { Tag } from 'lucide-react-native';
 import { useGetCampaignsDataQuery, useGetCvmMarketplaceQuery, useGetStorePackageCatalogQuery } from '../services/apiSlice';
 import { track } from '../services/analytics';
 import { useI18n } from '../services/i18n';
@@ -182,7 +183,7 @@ const MarketplaceScreen = () => {
     setSelectedCampaign(normalizeOfferAsCampaignItem(product));
   };
 
-  const cardWidth = width <= 360
+  const cardWidth = width <= 640
     ? width - spacing.md * 2
     : (width - spacing.md * 2 - spacing.md) / 2;
 
@@ -354,7 +355,7 @@ const MarketplaceScreen = () => {
 
                   <View className="items-center justify-center my-md">
                     <View style={{ width: rs(40), height: rs(40) }} className="rounded-full bg-primary-container justify-center items-center">
-                      <Text style={{ fontSize: ss(18) }}>🎁</Text>
+                      <Tag size={rs(18)} color="#111316" />
                     </View>
                   </View>
 
@@ -373,6 +374,11 @@ const MarketplaceScreen = () => {
                     {product.benefit ? (
                       <Text style={{ fontSize: readableDetailTextSize(14) }} className="font-body text-on-surface-variant mb-sm">
                         {product.benefit}
+                      </Text>
+                    ) : null}
+                    {product.customer_copy_is_fallback ? (
+                      <Text accessibilityRole="alert" style={{ fontSize: readableDetailTextSize(14) }} className="mb-sm font-body text-on-surface-variant">
+                        {t('campaign.translationUnavailable', 'This item is shown in a fallback language. Activation is disabled until Tmcel provides complete copy in your selected language.')}
                       </Text>
                     ) : null}
                     {product.validity ? (
@@ -486,6 +492,11 @@ const MarketplaceScreen = () => {
                     <Text style={{ fontSize: readableDetailTextSize(14) }} className="mt-xs font-body text-on-surface-variant">
                       {product.validity}
                     </Text>
+                    {product.customer_copy_is_fallback ? (
+                      <Text accessibilityRole="alert" style={{ fontSize: readableDetailTextSize(14) }} className="mt-xs font-body text-on-surface-variant">
+                        {t('campaign.translationUnavailable', 'This item is shown in a fallback language. Activation is disabled until Tmcel provides complete copy in your selected language.')}
+                      </Text>
+                    ) : null}
                     {product.time_window ? (
                       <Text style={{ fontSize: readableDetailTextSize(14) }} className="mt-xs font-body text-on-surface-variant">
                         {t('marketplace.timeWindow', 'Tmcel time window (purpose and timezone not specified)')}: {product.time_window}
@@ -534,7 +545,11 @@ const MarketplaceScreen = () => {
                 </Text>
               </View>
             ) : filteredServices.map((service: any, index: number) => {
-              const serviceCopy = language === 'pt' ? service.localizations?.['pt-MZ'] || service : service;
+              const localizedServiceCopy = language === 'pt'
+                ? service.localizations?.['pt-MZ']
+                : service.localizations?.en;
+              const serviceCopy = localizedServiceCopy || service;
+              const serviceCopyIsFallback = !localizedServiceCopy;
               return (
                 <MotiView
                 key={service.id || `${service.category}:${service.title}:${index}`}
@@ -558,6 +573,11 @@ const MarketplaceScreen = () => {
                   </Text>
                 ) : null}
                 <Text style={{ fontSize: readableDetailTextSize(14), lineHeight: readableDetailTextSize(20) }} className="mb-md font-body text-on-surface-variant">{serviceCopy.summary}</Text>
+                {serviceCopyIsFallback ? (
+                  <Text accessibilityRole="alert" style={{ fontSize: readableDetailTextSize(14) }} className="mb-md font-body text-on-surface-variant">
+                    {t('marketplace.translationFallbackInfo', 'This service information is shown in a fallback language; Tmcel has not supplied a complete version in your selected language.')}
+                  </Text>
+                ) : null}
                 <Text style={{ fontSize: readableDetailTextSize(14) }} className="mb-xs font-label font-bold text-on-surface">{t('marketplace.serviceLimits', 'Transfer limits')}</Text>
                 <Text style={{ fontSize: readableDetailTextSize(14) }} className="mb-xs font-body text-on-surface-variant">
                   {t('marketplace.perTransfer', 'Per transfer: {min}–{max} {currency}')

@@ -22,7 +22,9 @@ export default function CampaignDetailModal({ visible, onClose, campaign, onCust
   if (!campaign) return null;
 
   const hasCustomerAction = campaign.customer_action_enabled && campaign.action_type === 'ussd' && Boolean(onCustomerAction);
-  const actionUnavailableCopy = campaign.customer_action_unavailable_reason === 'stale'
+  const actionUnavailableCopy = campaign.customer_action_unavailable_reason === 'localization_missing'
+    ? ''
+    : campaign.customer_action_unavailable_reason === 'stale'
     ? t('campaign.actionNeedsRefresh', 'Refresh the offer to confirm it is still available. Activation is temporarily disabled.')
     : campaign.customer_action_unavailable_reason === 'removed'
       ? t('campaign.actionNoLongerAvailable', 'This offer is no longer available. No activation was started.')
@@ -56,6 +58,12 @@ export default function CampaignDetailModal({ visible, onClose, campaign, onCust
             {campaign.summary ? (
               <Text style={{ fontSize: ss(14), color: Colors.on_surface, marginBottom: ss(16) }}>
                 {campaign.summary}
+              </Text>
+            ) : null}
+
+            {campaign.customer_copy_is_fallback ? (
+              <Text accessibilityRole="alert" style={{ fontSize: Math.max(14, ss(14)), color: Colors.on_surface_variant, marginBottom: ss(12) }}>
+                {t('campaign.translationUnavailable', 'This item is shown in a fallback language. Activation is disabled until Tmcel provides complete copy in your selected language.')}
               </Text>
             ) : null}
 

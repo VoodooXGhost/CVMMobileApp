@@ -12,41 +12,29 @@ import {
 import { MotiView } from 'moti';
 import { 
   Flame, 
-  ChevronRight, 
   Star,
   Zap,
   Gift,
   Sparkles
 } from 'lucide-react-native';
-import { useGetHomeDataQuery, useGetOffersDataQuery, useGetGamesDataQuery, usePlayGameMutation, useRedeemOfferMutation } from '../services/apiSlice';
+import { useGetHomeDataQuery, useGetGamesDataQuery, usePlayGameMutation } from '../services/apiSlice';
 import SpinWheelModal from '../components/SpinWheelModal';
 import LoyaltyTierCard from '../components/LoyaltyTierCard';
-import RewardCatalogCard from '../components/RewardCatalogCard';
-import { shouldTrackImpression, track } from '../services/analytics';
+import { track } from '../services/analytics';
 import { useI18n } from '../services/i18n';
-import { formatMznCurrency } from '../services/formatters';
 import { getApiErrorCode, resolveLocalizedApiError } from '../services/apiErrors';
-import { useBiometricAuth } from '../hooks/useBiometricAuth';
-import { ensureWalletAccess } from '../services/walletAccess';
 import { getGameByType, getPrimaryGame } from '../services/games';
-import { resolveYmBalance } from '../services/loyalty';
-import { isEmulatorLikeAndroidDevice } from '../services/deviceEnvironment';
 import { useResponsiveScale } from '../hooks/useResponsiveScale';
 import { useWindowSizeClass } from '../hooks/useWindowSizeClass';
 import { getResponsiveLayout, getResponsiveSpacing } from '../theme/responsive';
 
 const RewardsScreen = () => {
-  const { language, t } = useI18n();
-  const { data: homeResponse, isLoading: isHomeLoading } = useGetHomeDataQuery();
-  const { data: offersResponse, isLoading: isOffersLoading } = useGetOffersDataQuery();
-  const { data: gamesResponse } = useGetGamesDataQuery();
+  const { t } = useI18n();
+  const { data: homeResponse, isLoading: isHomeLoading, error: homeError, refetch: refetchHome } = useGetHomeDataQuery();
+  const { data: gamesResponse, isLoading: isGamesLoading, error: gamesError, refetch: refetchGames } = useGetGamesDataQuery();
   const [playGame, { isLoading: isClaimingStreak }] = usePlayGameMutation();
-  const [redeemOffer, { isLoading: isRedeeming }] = useRedeemOfferMutation();
   const [spinVisible, setSpinVisible] = useState(false);
-  const { authenticate } = useBiometricAuth();
   const [selectedGame, setSelectedGame] = useState<any>(null);
-  const [activeCategory, setActiveCategory] = useState<string>('All');
-  const useSafePhoneFlow = isEmulatorLikeAndroidDevice();
 
   const { ss, rs, width } = useResponsiveScale();
   const { sizeClass } = useWindowSizeClass();
@@ -55,9 +43,6 @@ const RewardsScreen = () => {
 
   const homeData = homeResponse?.data || homeResponse || {};
   const { gamification, loyalty } = homeData;
-  const offersData = offersResponse?.data || offersResponse || {};
-  const { offers } = offersData;
-  const safeOffers = Array.isArray(offers) ? offers : [];
   const gamesData = gamesResponse?.data || gamesResponse || {};
   const primaryGame = getPrimaryGame(gamesData);
   const streakGame = getGameByType(gamesData, 'daily_streak');
@@ -72,89 +57,13 @@ const RewardsScreen = () => {
     }
   }, [primaryGame?.id, primaryGame?.type]);
 
-  useEffect(() => {
-    safeOffers.slice(0, 10).forEach((offer: any) => {
-      if (shouldTrackImpression(offer.id, 'rewards_featured')) {
-        track(
-          'offer_impression',
-          { item_id: offer.id, placement: 'rewards_featured', category: offer.category },
-          { screen: 'rewards', placement: 'rewards_featured' },
-        );
-      }
-    });
-  }, [safeOffers]);
-
-  if (isHomeLoading || isOffersLoading) {
+  if (isHomeLoading || isGamesLoading) {
     return (
       <View className="flex-1 justify-center items-center bg-surface">
         <ActivityIndicator size="large" color="#111316" />
       </View>
     );
   }
-
-  const handleRedeem = (offer: any) => {
-    const itemId = Number(offer?.id);
-    if (!Number.isFinite(itemId) || itemId <= 0) {
-      Alert.alert(t('rewards.unavailable', 'Unavailable'), t('rewards.notRedeemable', 'This reward is not redeemable right now.'));
-      return;
-    }
-
-    const prompt = t('rewards.redeemPrompt', 'Redeem {title} for {amount} YM?')
-      .replace('{title}', String(offer.title))
-      .replace('{amount}', offer.price.toLocaleString());
-    
-    Alert.alert(
-      t('rewards.confirmRedemption', 'Confirm Redemption'),
-      prompt,
-      [
-        { text: t('common.cancel', 'Cancel'), style: 'cancel' },
-        { 
-          text: 'Redeem', 
-          onPress: async () => {
-            if (useSafePhoneFlow) {
-              Alert.alert(
-                t('common.unavailable', 'Unavailable'),
-                t(
-                  'wallet.deviceUnsupportedSpendBody',
-                  'This device profile does not submit live spend actions. Use a physical device to continue.',
-                ),
-              );
-              return;
-            }
-
-            try {
-              const accepted = await authenticate(t('wallet.stepUpPrompt', 'Authenticate to continue spending YM.'));
-              if (!accepted) {
-                return;
-              }
-              await ensureWalletAccess();
-              await track(
-                'redeem_start',
-                { item_id: itemId, placement: 'rewards_featured' },
-                { screen: 'rewards', placement: 'rewards_featured' },
-              );
-              await redeemOffer({ item_id: itemId }).unwrap();
-              await track(
-                'redeem_success',
-                { item_id: itemId, placement: 'rewards_featured' },
-                { screen: 'rewards', placement: 'rewards_featured' },
-              );
-              Alert.alert(t('common.success', 'Success'), t('rewards.redeemed', 'You have redeemed {title}!').replace('{title}', String(offer.title)));
-            } catch (err: any) {
-              const errorCode = getApiErrorCode(err);
-              const errorMessage = resolveLocalizedApiError(t, err, t('rewards.redeemFail', 'Failed to redeem offer.'));
-              await track(
-                'redeem_fail',
-                { item_id: itemId, reason: errorCode || err?.status || 'unknown' },
-                { screen: 'rewards', placement: 'rewards_featured' },
-              );
-              Alert.alert(t('common.error', 'Error'), errorMessage);
-            }
-          }
-        }
-      ]
-    );
-  };
 
   const handleClaimDailyStreak = async () => {
     if (!streakGame) return;
@@ -193,14 +102,6 @@ const RewardsScreen = () => {
     }
   };
 
-  // Extract unique categories from offers
-  const offerCategories = ['All', ...Array.from(new Set(safeOffers.map((o: any) => o.category).filter(Boolean)))];
-  
-  // Filter offers based on activeCategory
-  const filteredOffers = activeCategory === 'All' 
-    ? safeOffers 
-    : safeOffers.filter((o: any) => o.category === activeCategory);
-
   const canSpinToday = gamification?.can_spin_today === true;
 
   return (
@@ -215,6 +116,26 @@ const RewardsScreen = () => {
           <Text style={{ fontSize: ss(24) }} className="font-headline font-bold text-on-surface">{t('rewards.title', 'Rewards Hub')}</Text>
         </View>
         <LoyaltyTierCard loyalty={loyalty} />
+
+        {(homeError || gamesError) && (
+          <View accessibilityRole="alert" className="mb-lg rounded-xl border border-outline-variant bg-surface-container-lowest p-md">
+            <Text className="font-body text-[14px] text-on-surface">
+              {t('rewards.loadError', 'Rewards could not be loaded. Check your connection and try again.')}
+            </Text>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={t('rewards.retry', 'Retry rewards')}
+              style={{ minHeight: 48, justifyContent: 'center' }}
+              onPress={() => {
+                if (homeError) void refetchHome();
+                if (gamesError) void refetchGames();
+              }}
+              className="mt-sm self-start rounded-full bg-primary px-lg"
+            >
+              <Text className="font-label font-bold text-white">{t('common.retry', 'Retry')}</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* Show streak controls only when CVM provides the state and its game. */}
         {gamification && streakGame && <TouchableOpacity
@@ -291,7 +212,7 @@ const RewardsScreen = () => {
               <View className="flex-row items-center gap-2 mb-1">
                 <Sparkles size={rs(16)} color="#1c1600" />
                 <Text style={{ fontSize: ss(11) }} className="font-label text-[#1c1600] uppercase tracking-wider font-black">
-                  Daily Challenge
+                  {t('rewards.dailyChallenge', 'Daily challenge')}
                 </Text>
               </View>
               <Text style={{ fontSize: ss(22) }} className="font-headline font-black text-[#1c1600]">{primaryGame?.title ?? t('rewards.gameUnavailable', 'No games available right now')}</Text>
@@ -313,65 +234,16 @@ const RewardsScreen = () => {
           </TouchableOpacity>
         </MotiView>
 
-        {/* 4. CVM-backed redemption catalogue */}
+        {/* Never map prepaid offers to YM redemption without a dedicated CVM rewards contract. */}
         <View className="mb-lg">
           <View className="flex-row justify-between items-center mb-md">
             <Text style={{ fontSize: ss(18) }} className="font-title font-bold text-on-surface">{t('rewards.featured', 'Featured Rewards')}</Text>
           </View>
-
-          {/* Filter Pills Category Row */}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row mb-md">
-            {offerCategories.map((cat) => (
-              <TouchableOpacity
-                key={cat}
-                onPress={() => setActiveCategory(cat)}
-                className={`px-4 py-1.5 rounded-full mr-2 border ${
-                  activeCategory === cat 
-                    ? 'bg-[#1c1600] border-[#1c1600]' 
-                    : 'bg-surface-container-low border-outline-variant'
-                }`}
-              >
-                <Text 
-                  style={{ fontSize: ss(11) }} 
-                  className={`font-label font-bold uppercase tracking-wider ${
-                    activeCategory === cat ? 'text-white' : 'text-on-surface-variant'
-                  }`}
-                >
-                  {cat}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-          
-          {/* Catalog list */}
-          <View>
-            {filteredOffers.length > 0 ? (
-              filteredOffers.map((offer: any) => (
-                <RewardCatalogCard
-                  key={offer.id}
-                  title={offer.title}
-                  price={offer.price}
-                  category={offer.category}
-                  imageUrl={offer.image_url}
-                  disabled={isRedeeming}
-                  onRedeem={() => {
-                    track(
-                      'offer_click',
-                      { item_id: offer.id, placement: 'rewards_featured' },
-                      { screen: 'rewards', placement: 'rewards_featured' },
-                    );
-                    handleRedeem(offer);
-                  }}
-                />
-              ))
-            ) : (
-              <View className="bg-surface-container-lowest p-xl rounded-xl border border-outline-variant items-center justify-center">
-                <Gift size={rs(32)} color="rgba(26, 28, 28, 0.4)" />
-                <Text style={{ fontSize: ss(13) }} className="font-body text-on-surface-variant opacity-60 mt-2 text-center">
-                  No rewards available in this category.
-                </Text>
-              </View>
-            )}
+          <View className="bg-surface-container-lowest p-xl rounded-xl border border-outline-variant items-center justify-center">
+            <Gift size={rs(32)} color="rgba(26, 28, 28, 0.4)" />
+            <Text style={{ fontSize: Math.max(14, ss(14)) }} className="font-body text-on-surface-variant mt-2 text-center">
+              {t('rewards.catalogUnavailable', 'Redeemable rewards are unavailable until Tmcel publishes a dedicated YelloMola catalogue.')}
+            </Text>
           </View>
         </View>
 

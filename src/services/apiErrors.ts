@@ -59,7 +59,7 @@ export const resolveLocalizedApiError = (
     case 'invalid_game_state':
       return t('rewards.invalidGameState', 'This game is not available right now.');
     case 'game_unavailable':
-      return t('rewards.gameUnavailable', 'This game is not available right now.');
+      return t('rewards.gameUnavailableError', 'This game is not available right now.');
     case 'route_unavailable':
       return t('wallet.routeUnavailable', 'This money-movement route is not available right now.');
     case 'provider_unavailable':

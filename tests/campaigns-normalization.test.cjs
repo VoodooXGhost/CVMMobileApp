@@ -124,6 +124,37 @@ test('customer localization falls back only to a complete declared default block
   assert.equal(localized.benefit, 'English benefit');
 });
 
+test('Portuguese customer copy never silently falls back to English or keeps actions enabled', () => {
+  const campaign = localizationFixture();
+  campaign.localizations = {
+    en: {
+      title: 'English title', summary: 'English summary', benefit: 'English benefit',
+      validity: 'English validity', restrictions: 'English restrictions',
+      action_label: 'Continue', action_instructions: 'Dial the menu',
+    },
+  };
+  campaign.default_locale = 'en';
+
+  const localized = applyCustomerLocalization(campaign, 'pt');
+
+  assert.equal(localized.title, 'English title');
+  assert.equal(localized.customer_copy_is_fallback, true);
+  assert.equal(localized.customer_action_enabled, false);
+  assert.equal(localized.action_type, 'none');
+  assert.equal(localized.customer_action_unavailable_reason, 'localization_missing');
+});
+
+test('missing complete requested and default localization keeps the item read-only and explicit', () => {
+  const campaign = localizationFixture();
+  campaign.localizations = {};
+
+  const localized = applyCustomerLocalization(campaign, 'pt');
+
+  assert.equal(localized.customer_copy_is_fallback, true);
+  assert.equal(localized.customer_action_enabled, false);
+  assert.equal(localized.customer_action_unavailable_reason, 'localization_missing');
+});
+
 test('customer localization leaves canonical copy intact when requested and default blocks are incomplete', () => {
   const source = localizationFixture();
   source.localizations['pt-MZ'].benefit = '';
@@ -240,6 +271,14 @@ test('Home keeps cached campaign and offer cards read-only during refresh and er
   assert.match(source, /makeCustomerItemsReadOnly\(normalizedOffers\)/);
   assert.match(source, /shouldTreatCustomerFeedAsStale\(\s*Boolean\(marketplaceResponse\), isMarketplaceFetching, Boolean\(marketplaceError\),?\s*\)/);
   assert.match(source, /visibleCampaigns/);
+});
+
+test('Home refreshes customer feeds on focus and app resume', () => {
+  const home = fs.readFileSync(path.join(__dirname, '../src/screens/HomeScreen.tsx'), 'utf8');
+  assert.match(home, /useFocusEffect\(useCallback\(/);
+  assert.match(home, /if \(resumed && isFocused\) refreshCustomerFeeds\(\)/);
+  assert.match(home, /void refetchCampaigns\(\)/);
+  assert.match(home, /void refetchMarketplace\(\)/);
 });
 
 test('missing customer identity is not replaced with a fabricated name or balance', () => {
@@ -471,6 +510,16 @@ test('marketplace offer normalization reads only the shared CVM offers feed', ()
 
   assert.deepEqual(fromHome, fromMarketplace);
   assert.deepEqual(fromHome.map(({ id, title }) => ({ id, title })), [{ id: '15', title: 'CVM Data Bundle' }]);
+});
+
+test('customer offer cards require a stable CVM identifier', () => {
+  const items = normalizeCustomerMarketplaceOffers({
+    data: { offers: [
+      { title: 'Unstable offer', description: 'Terms', benefit: '1GB', validity: '1 day', price: 10, currency: 'MZN', status: 'active', is_active: true, visible_to_mobile: true },
+      { id: 27, title: 'Stable offer', description: 'Terms', benefit: '1GB', validity: '1 day', price: 10, currency: 'MZN', status: 'active', is_active: true, visible_to_mobile: true },
+    ] },
+  });
+  assert.deepEqual(items.map((item) => item.id), ['27']);
 });
 
 test('Store package catalog keeps only explicit active, visible, eligible CVM packages', () => {
@@ -711,6 +760,13 @@ test('Marketplace offer cards show CVM-provided benefit before opening details',
   assert.match(offerCard, /formatOfferPrice\(product\.price, product\.currency, language\)/);
 });
 
+test('Marketplace offer cards use a single column on phone widths and a consistent icon', () => {
+  const screen = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
+  assert.match(screen, /const cardWidth = width <= 640/);
+  assert.match(screen, /<Tag size=\{rs\(18\)\}/);
+  assert.doesNotMatch(screen, /🎁/);
+});
+
 test('Marketplace campaign, offer, and package loading states expose progress semantics', () => {
   const screen = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
   assert.match(screen, /accessibilityRole="progressbar" accessibilityLabel=\{t\('marketplace\.campaignsLoading'/);
@@ -749,6 +805,13 @@ test('Marketplace service card renders the localized category and customer curre
   assert.equal(formatterModule.exports.formatServiceCurrency(100, 'USD', 'pt'), '100 USD');
 });
 
+test('Marketplace discloses when information-only service copy uses a language fallback', () => {
+  const screen = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
+  assert.match(screen, /const localizedServiceCopy = language === 'pt'/);
+  assert.match(screen, /serviceCopyIsFallback/);
+  assert.match(screen, /marketplace\.translationFallbackInfo/);
+});
+
 test('Marketplace Portuguese copy uses standard accents and the promo badge remains legible', () => {
   const screen = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
   const translations = fs.readFileSync(path.join(__dirname, '../src/services/i18n.tsx'), 'utf8');
@@ -770,7 +833,7 @@ test('Marketplace accessibility avoids double font scaling, clipped titles, and 
 
   assert.match(scale, /const ss = \(size: number\): number => \{\s*return rs\(size\);\s*\}/);
   assert.doesNotMatch(scale, /PixelRatio\.getFontScale\(\)/);
-  assert.match(screen, /cardWidth = width <= 360\s*\?\s*width - spacing\.md \* 2/);
+  assert.match(screen, /cardWidth = width <= 640\s*\?\s*width - spacing\.md \* 2/);
   assert.doesNotMatch(screen, /product\.title[\s\S]{0,80}numberOfLines=\{2\}/);
   assert.match(screen, /accessibilityRole="header"[^>]*>[\s\S]*?marketplace\.title/);
   assert.match(screen, /discountSuffix/);
@@ -910,9 +973,16 @@ test('campaign categories use localized customer labels with safe fallbacks', ()
   })[key] || fallback;
   assert.equal(translateCampaignCategory('Data', translate), 'Dados');
   assert.equal(translateCampaignCategory('credit_transfer', translate), 'Transferência de crédito');
-  assert.equal(translateCampaignCategory('Campaign type X', translate), 'Campaign type X');
+  assert.equal(translateCampaignCategory('Campaign type X', translate), 'Other');
   assert.match(translations, /credit_transfer:\s*'Credit transfer'/);
   assert.match(translations, /credit_transfer:\s*'Transferência de crédito'/);
+});
+
+test('unknown API category identifiers are not shown to customers', () => {
+  const label = translateCampaignCategory('new_bundle_type', (key, fallback) =>
+    key === 'campaign.categories.other' ? 'Outros' : fallback,
+  );
+  assert.equal(label, 'Outros');
 });
 
 test('campaign expiry formatting follows the selected app language and Mozambique timezone', () => {

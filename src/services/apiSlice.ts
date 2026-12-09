@@ -521,7 +521,7 @@ export const apiSlice = createApi({
     getBundlesData: builder.query<any, void>({
       queryFn: (_arg, api, extraOptions) =>
         queryWithFallback(
-          ['/api/v1/mobile/v1/bundles', '/api/v1/mobile/v1/offers', '/api/shop'],
+          ['/api/v1/mobile/v1/bundles'],
           api,
           extraOptions,
           'getBundlesData',

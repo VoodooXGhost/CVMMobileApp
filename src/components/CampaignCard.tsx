@@ -73,6 +73,11 @@ export default function CampaignCard({ campaign, onPressAction, onToggleSave }: 
           {campaign.summary}
         </Text>
       ) : null}
+      {campaign.customer_copy_is_fallback ? (
+        <Text accessibilityRole="alert" style={{ fontSize: Math.max(14, ss(14)), color: Colors.on_surface_variant, marginBottom: ss(12) }}>
+          {t('campaign.translationUnavailable', 'This item is shown in a fallback language. Activation is disabled until Tmcel provides complete copy in your selected language.')}
+        </Text>
+      ) : null}
       {campaign.benefit ? (
         <Text style={{ fontSize: Math.max(14, ss(14)), color: Colors.primary, marginBottom: ss(12), fontWeight: '700', lineHeight: Math.max(20, ss(20)) }}>
           {campaign.benefit}
