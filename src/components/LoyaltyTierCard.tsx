@@ -14,13 +14,14 @@ import Animated, {
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 interface LoyaltyTierCardProps {
-  loyalty: {
+  loyalty?: {
     points_balance: number;
     current_tier: string;
-    next_tier: string;
+    next_tier?: string;
     points_to_next: number;
     progress_percentage: number;
-  };
+    at_max_tier?: boolean;
+  } | null;
 }
 
 const TIER_COLORS: Record<string, { primary: string; secondary: string; glow: string; text: string }> = {
@@ -34,8 +35,11 @@ export const LoyaltyTierCard = ({ loyalty }: LoyaltyTierCardProps) => {
   const { rs, ss } = useResponsiveScale();
   const { t } = useI18n();
 
-  const tier = (loyalty?.current_tier || 'Bronze').toLowerCase();
-  const colors = TIER_COLORS[tier] || TIER_COLORS.bronze;
+  const tier = loyalty?.current_tier?.trim().toLowerCase() || '';
+  const pointsBalance = loyalty?.points_balance;
+  const progressPercentage = loyalty?.progress_percentage;
+  const pointsToNext = loyalty?.points_to_next;
+  const colors = TIER_COLORS[tier];
 
   // Circle dimensions for responsive scaling
   const size = rs(84);
@@ -48,7 +52,9 @@ export const LoyaltyTierCard = ({ loyalty }: LoyaltyTierCardProps) => {
   const progress = useSharedValue(0);
 
   React.useEffect(() => {
-    const targetProgress = Math.min(Math.max(loyalty?.progress_percentage ?? 0, 0), 100) / 100;
+    const targetProgress = typeof progressPercentage === 'number'
+      ? Math.min(Math.max(progressPercentage, 0), 100) / 100
+      : 0;
     progress.value = withDelay(
       300,
       withSpring(targetProgress, {
@@ -56,7 +62,7 @@ export const LoyaltyTierCard = ({ loyalty }: LoyaltyTierCardProps) => {
         stiffness: 90,
       })
     );
-  }, [loyalty?.progress_percentage]);
+  }, [progressPercentage]);
 
   const animatedProps = useAnimatedProps(() => {
     const strokeDashoffset = circumference * (1 - progress.value);
@@ -64,6 +70,24 @@ export const LoyaltyTierCard = ({ loyalty }: LoyaltyTierCardProps) => {
       strokeDashoffset,
     };
   });
+
+  const hasValidLoyalty = Boolean(
+    colors
+    && typeof pointsBalance === 'number' && Number.isFinite(pointsBalance) && pointsBalance >= 0
+    && typeof progressPercentage === 'number' && Number.isFinite(progressPercentage)
+    && progressPercentage >= 0 && progressPercentage <= 100
+    && typeof pointsToNext === 'number' && Number.isFinite(pointsToNext) && pointsToNext >= 0,
+  );
+
+  if (!loyalty || !colors || !hasValidLoyalty) {
+    return (
+      <View accessibilityRole="text" className="p-md rounded-xl mb-lg border border-outline-variant bg-surface-container-lowest">
+        <Text className="font-body text-on-surface-variant">
+          {t('rewards.loyaltyUnavailable', 'Loyalty status is unavailable right now.')}
+        </Text>
+      </View>
+    );
+  }
 
   return (
     <View 
@@ -104,7 +128,7 @@ export const LoyaltyTierCard = ({ loyalty }: LoyaltyTierCardProps) => {
             style={{ fontSize: ss(28) }} 
             className="font-headline font-black text-white capitalize mb-sm"
           >
-            {loyalty?.current_tier || 'Bronze'}
+            {loyalty.current_tier}
           </Text>
 
           <Text 
@@ -118,7 +142,7 @@ export const LoyaltyTierCard = ({ loyalty }: LoyaltyTierCardProps) => {
             style={{ fontSize: ss(22) }} 
             className="font-title font-black text-white mt-0.5"
           >
-            {(loyalty?.points_balance || 0).toLocaleString()} YM
+            {pointsBalance!.toLocaleString()} YM
           </Text>
         </View>
 
@@ -153,14 +177,14 @@ export const LoyaltyTierCard = ({ loyalty }: LoyaltyTierCardProps) => {
               style={{ fontSize: ss(14) }} 
               className="font-title font-black text-white"
             >
-              {Math.round(loyalty?.progress_percentage ?? 0)}%
+              {Math.round(progressPercentage!)}%
             </Text>
           </View>
         </View>
       </View>
 
       {/* Progress Disclosure Row */}
-      {loyalty?.points_to_next > 0 ? (
+      {pointsToNext! > 0 && loyalty.next_tier ? (
         <View className="flex-row items-center mt-md pt-md border-t border-white/10 gap-2 z-10">
           <Zap size={rs(14)} color="#ffcc00" fill="#ffcc00" />
           <Text 
@@ -168,11 +192,11 @@ export const LoyaltyTierCard = ({ loyalty }: LoyaltyTierCardProps) => {
             className="font-caption text-white/80 font-medium"
           >
             {t('loyalty.pointsToNext', 'Add {points} more YM to unlock {nextTier} tier benefits.')
-              .replace('{points}', loyalty.points_to_next.toLocaleString())
-              .replace('{nextTier}', loyalty.next_tier || '')}
+              .replace('{points}', pointsToNext!.toLocaleString())
+              .replace('{nextTier}', loyalty.next_tier)}
           </Text>
         </View>
-      ) : (
+      ) : loyalty.at_max_tier === true ? (
         <View className="flex-row items-center mt-md pt-md border-t border-white/10 gap-2 z-10">
           <Award size={rs(14)} color="#ffcc00" />
           <Text 
@@ -182,7 +206,7 @@ export const LoyaltyTierCard = ({ loyalty }: LoyaltyTierCardProps) => {
             {t('loyalty.maxTier', 'You have reached the maximum reward status tier!')}
           </Text>
         </View>
-      )}
+      ) : null}
     </View>
   );
 };

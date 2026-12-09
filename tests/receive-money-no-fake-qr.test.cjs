@@ -32,6 +32,18 @@ test('Rewards never treats ordinary offers as a YM redemption catalogue', () => 
   assert.match(rewards, /rewards\.catalogUnavailable/);
 });
 
+test('Rewards never invents loyalty defaults or blocks content on the optional games feed', () => {
+  const rewards = fs.readFileSync(path.join(__dirname, '../src/screens/RewardsScreen.tsx'), 'utf8');
+  const loyalty = fs.readFileSync(path.join(__dirname, '../src/components/LoyaltyTierCard.tsx'), 'utf8');
+
+  assert.doesNotMatch(loyalty, /current_tier \|\| 'Bronze'|points_balance \|\| 0/);
+  assert.match(loyalty, /loyalty\.at_max_tier === true/);
+  assert.match(loyalty, /rewards\.loyaltyUnavailable/);
+  assert.match(rewards, /if \(isHomeLoading\)/);
+  assert.doesNotMatch(rewards, /if \(isHomeLoading \|\| isGamesLoading\)/);
+  assert.match(rewards, /gamesLoading/);
+});
+
 test('Airtime purchase presets do not fall back to legacy shop data', () => {
   const apiSlice = fs.readFileSync(path.join(__dirname, '../src/services/apiSlice.ts'), 'utf8');
   const bundlesQuery = apiSlice.slice(apiSlice.indexOf('getBundlesData:'), apiSlice.indexOf('getGamesData:'));

@@ -57,7 +57,7 @@ const RewardsScreen = () => {
     }
   }, [primaryGame?.id, primaryGame?.type]);
 
-  if (isHomeLoading || isGamesLoading) {
+  if (isHomeLoading) {
     return (
       <View className="flex-1 justify-center items-center bg-surface">
         <ActivityIndicator size="large" color="#111316" />
@@ -66,7 +66,7 @@ const RewardsScreen = () => {
   }
 
   const handleClaimDailyStreak = async () => {
-    if (!streakGame) return;
+    if (!streakGame || homeError) return;
     const gameId = streakGame.id;
     try {
       await track(
@@ -102,7 +102,7 @@ const RewardsScreen = () => {
     }
   };
 
-  const canSpinToday = gamification?.can_spin_today === true;
+  const canSpinToday = !homeError && gamification?.can_spin_today === true;
 
   return (
     <SafeAreaView className="flex-1 bg-surface">
@@ -115,7 +115,7 @@ const RewardsScreen = () => {
         <View className="flex-row justify-between items-center mb-md">
           <Text style={{ fontSize: ss(24) }} className="font-headline font-bold text-on-surface">{t('rewards.title', 'Rewards Hub')}</Text>
         </View>
-        <LoyaltyTierCard loyalty={loyalty} />
+        <LoyaltyTierCard loyalty={homeError ? null : loyalty} />
 
         {(homeError || gamesError) && (
           <View accessibilityRole="alert" className="mb-lg rounded-xl border border-outline-variant bg-surface-container-lowest p-md">
@@ -138,7 +138,7 @@ const RewardsScreen = () => {
         )}
 
         {/* Show streak controls only when CVM provides the state and its game. */}
-        {gamification && streakGame && <TouchableOpacity
+        {!homeError && gamification && streakGame && <TouchableOpacity
           activeOpacity={0.9}
           disabled={isClaimingStreak}
           onPress={handleClaimDailyStreak}
@@ -206,7 +206,7 @@ const RewardsScreen = () => {
             style={{ height: width * 0.44 }} 
             className="bg-primary-container rounded-2xl flex-row overflow-hidden shadow-md relative active:opacity-95" 
             onPress={() => setSpinVisible(true)}
-            disabled={!primaryGame}
+            disabled={!primaryGame || isGamesLoading}
           >
             <View className="flex-1 p-5 justify-center z-10">
               <View className="flex-row items-center gap-2 mb-1">
@@ -215,14 +215,14 @@ const RewardsScreen = () => {
                   {t('rewards.dailyChallenge', 'Daily challenge')}
                 </Text>
               </View>
-              <Text style={{ fontSize: ss(22) }} className="font-headline font-black text-[#1c1600]">{primaryGame?.title ?? t('rewards.gameUnavailable', 'No games available right now')}</Text>
+              <Text style={{ fontSize: ss(22) }} className="font-headline font-black text-[#1c1600]">{primaryGame?.title ?? (isGamesLoading ? t('rewards.gamesLoading', 'Loading games...') : t('rewards.gameUnavailable', 'No games available right now'))}</Text>
               <Text style={{ fontSize: ss(13) }} className="font-body text-[#1c1600] opacity-80 mt-0.5">
                 {primaryGame?.subtitle ?? primaryGame?.description ?? t('rewards.gameTermsUnavailable', 'Reward details will appear when provided by Tmcel.')}
               </Text>
               
               <View style={{ minHeight: rs(34) }} className="bg-[#1c1600] px-5 rounded-lg mt-4 align-self-start justify-center shadow-sm">
                 <Text style={{ fontSize: ss(10) }} className="font-title text-white font-black uppercase tracking-widest">
-                  {canSpinToday && primaryGame ? t('rewards.spinNow', 'SPIN NOW') : t('rewards.unavailable', 'UNAVAILABLE')}
+                  {isGamesLoading ? t('common.loading', 'Loading') : canSpinToday && primaryGame ? t('rewards.spinNow', 'SPIN NOW') : t('rewards.unavailable', 'UNAVAILABLE')}
                 </Text>
               </View>
             </View>
