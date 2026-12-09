@@ -41,7 +41,7 @@ test('campaign bookmark label identifies the campaign being saved', () => {
   assert.match(campaignCard, /accessibilityLabel=\{`\$\{campaign\.saved \? t\('home\.removeSavedCampaign'[\s\S]*campaign\.title/);
 });
 
-test('display-only CVM offers are labeled on Marketplace and Home offer cards', () => {
+test('CVM offer cards do not add a display-only status label', () => {
   const marketplace = fs.readFileSync(
     path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'),
     'utf8',
@@ -51,8 +51,10 @@ test('display-only CVM offers are labeled on Marketplace and Home offer cards', 
     'utf8',
   );
 
-  assert.match(marketplace, /product\.display_only \?\s*\([\s\S]*?marketplace\.informationOnly/);
-  assert.equal((home.match(/accessibilityLabel=\{`\$\{offer\.display_only \?/g) ?? []).length, 2);
-  assert.match(home, /offer\.display_only \?\s*\([\s\S]*?marketplace\.informationOnly/);
-  assert.match(marketplace, /actionLabel: product\.display_only[\s\S]*marketplace\.informationOnly/);
+  const featuredOffersStart = marketplace.indexOf('{/* Featured/Shop Offers Section */}');
+  const publicPackagesStart = marketplace.indexOf('{/* The public catalogue is a separate CVM feed', featuredOffersStart);
+  const featuredOffers = marketplace.slice(featuredOffersStart, publicPackagesStart);
+
+  assert.doesNotMatch(featuredOffers, /marketplace\.informationOnly/);
+  assert.doesNotMatch(home, /marketplace\.informationOnly/);
 });

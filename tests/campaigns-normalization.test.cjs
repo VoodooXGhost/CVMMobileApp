@@ -332,9 +332,8 @@ test('display-only campaign cards clearly label browse-only status and unknown e
   const marketplace = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
   assert.match(card, /campaign\.display_only[\s\S]*marketplace\.informationOnly/);
   assert.match(card, /campaign\.customer_eligible === null[\s\S]*campaign\.eligibilityMayApply/);
-  assert.match(detail, /campaign\.display_only[\s\S]*marketplace\.informationOnly/);
-  assert.match(marketplace, /product\.display_only[\s\S]*marketplace\.informationOnly/);
-  assert.match(marketplace, /product\.display_only && product\.customer_eligible === null[\s\S]*campaign\.eligibilityMayApply/);
+  assert.match(detail, /campaign\.display_only && campaign\.item_kind !== 'offer'[\s\S]*marketplace\.informationOnly/);
+  assert.match(marketplace, /product\.display_only \?\s*\([\s\S]*?campaign\.eligibilityMayApply/);
 });
 
 test('campaign customer terms and expiry retain a readable minimum size', () => {

@@ -67,7 +67,7 @@ export default function CampaignDetailModal({ visible, onClose, campaign, onCust
               </Text>
             ) : null}
 
-            {campaign.display_only ? (
+            {campaign.display_only && campaign.item_kind !== 'offer' ? (
               <Text accessibilityRole="summary" style={{ fontSize: Math.max(14, ss(14)), color: Colors.on_surface_variant, marginBottom: ss(12) }}>
                 {t('marketplace.informationOnly', 'Information only')}
               </Text>
