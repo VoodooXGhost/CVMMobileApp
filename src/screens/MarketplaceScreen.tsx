@@ -29,6 +29,7 @@ import {
   shouldTreatCustomerFeedAsStale,
   loadCampaignFavorites,
   saveCampaignFavorites,
+  resolveCurrentCustomerActionItem,
 } from '../services/campaigns';
 import { useCampaignUssdAction } from '../hooks/useCampaignUssdAction';
 
@@ -82,6 +83,17 @@ const MarketplaceScreen = () => {
   const displayCampaigns = staleCampaigns ? makeCustomerItemsReadOnly(safeCampaigns) : safeCampaigns;
   const displayOffers = staleOffers ? makeCustomerItemsReadOnly(safeOffers) : safeOffers;
   const displayPackages = stalePackages ? makeCustomerItemsReadOnly(safePackages) : safePackages;
+  const selectedItemIsPackage = selectedCampaign?.item_kind === 'offer' &&
+    safePackages.some((item: any) => String(item.id) === selectedCampaign.id);
+  const selectedCampaignForDetails = resolveCurrentCustomerActionItem(
+    selectedCampaign,
+    selectedCampaign?.item_kind === 'offer'
+      ? (selectedItemIsPackage ? displayPackages : displayOffers).map((item: any) => normalizeOfferAsCampaignItem(item))
+      : displayCampaigns,
+    selectedCampaign?.item_kind === 'offer'
+      ? (selectedItemIsPackage ? stalePackages : staleOffers)
+      : staleCampaigns,
+  );
   const packageFeedState = getCampaignFeedState({
     isFetching: packagesAreFetching || packagesAreLoading,
     isError: Boolean(packagesHaveError),
@@ -619,9 +631,9 @@ const MarketplaceScreen = () => {
 
       {/* Campaign Bottom Sheet Detail Modal */}
       <CampaignDetailModal
-        visible={selectedCampaign !== null}
+        visible={selectedCampaignForDetails !== null}
         onClose={() => setSelectedCampaign(null)}
-        campaign={selectedCampaign}
+        campaign={selectedCampaignForDetails}
         onCustomerAction={handleCampaignCustomerAction}
       />
     </SafeAreaView>

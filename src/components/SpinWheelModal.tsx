@@ -11,7 +11,7 @@ import Animated, {
   runOnJS 
 } from 'react-native-reanimated';
 import { usePlayGameMutation } from '../services/apiSlice';
-import Svg, { Path, G, Text as SvgText, Circle } from 'react-native-svg';
+import Svg, { Path, G, Circle } from 'react-native-svg';
 import { useI18n } from '../services/i18n';
 import { useBiometricAuth } from '../hooks/useBiometricAuth';
 import { ensureWalletAccess } from '../services/walletAccess';
@@ -34,16 +34,8 @@ interface SpinWheelModalProps {
   canSpinToday?: boolean;
 }
 
-const WHEEL_SECTIONS = [
-  { label: '50 YM', color: '#ffcc00', textColor: '#111316' },
-  { label: 'Free SMS', color: '#0f172a', textColor: '#ffffff' },
-  { label: '100 MB', color: '#2260a2', textColor: '#ffffff' },
-  { label: 'Try Again', color: '#ba1a1a', textColor: '#ffffff' },
-  { label: '500 YM', color: '#ffcc00', textColor: '#111316' },
-  { label: '10 Min', color: '#0f172a', textColor: '#ffffff' },
-  { label: '1 GB', color: '#2260a2', textColor: '#ffffff' },
-  { label: 'Mystery', color: '#1b8354', textColor: '#ffffff' },
-];
+// The wheel is decorative; CVM alone determines and labels the actual reward.
+const WHEEL_COLORS = ['#ffcc00', '#0f172a', '#2260a2', '#ba1a1a', '#1b8354', '#ffcc00', '#2260a2', '#0f172a'];
 
 export const SpinWheelModal = ({ visible, onClose, game, canSpinToday = true }: SpinWheelModalProps) => {
   const { t } = useI18n();
@@ -118,21 +110,11 @@ export const SpinWheelModal = ({ visible, onClose, game, canSpinToday = true }: 
     try {
       const response = await playGame({ game_id: gameId }).unwrap();
       
-      // Extract won prize details
       const responseData = response?.data ?? response;
-      const prizeLabel = responseData?.prize?.label;
-
-      // Map to exact segment index on the wheel
-      const targetIndex = WHEEL_SECTIONS.findIndex(s => s.label === prizeLabel);
-      const safeTargetIndex = targetIndex !== -1 ? targetIndex : 3; // Fallback to Try Again if missing
-
-      // Calculate perfect center segment offset
-      const segmentAngle = 360 - (safeTargetIndex * 45 + 22.5);
-      const targetDegree = 360 * 5 + segmentAngle; // 5 full loops + offset
 
       cancelAnimation(rotation);
       
-      rotation.value = withTiming(targetDegree, {
+      rotation.value = withTiming(360 * 5, {
         duration: 3800,
         easing: ReanimatedEasing.out(ReanimatedEasing.cubic),
       }, (finished) => {
@@ -217,7 +199,7 @@ export const SpinWheelModal = ({ visible, onClose, game, canSpinToday = true }: 
                 {game?.title || t('spin.title', 'Daily Spin & Win')}
               </Text>
               <Text style={{ fontSize: ss(13) }} className="font-body text-center text-on-surface-variant mb-lg px-md opacity-70">
-                {game?.description || game?.subtitle || t('spin.subtitle', 'Spend 50 YM to spin for a chance at high-value prizes!')}
+                {game?.description || game?.subtitle || t('spin.termsUnavailable', 'Reward details will appear when provided by Tmcel.')}
               </Text>
 
               <View className="w-[280px] h-[280px] items-center justify-center mb-xl relative">
@@ -225,7 +207,7 @@ export const SpinWheelModal = ({ visible, onClose, game, canSpinToday = true }: 
                 <Animated.View style={animatedStyle} className="w-[260px] h-[260px] rounded-full overflow-hidden">
                   <Svg width={260} height={260} viewBox="0 0 260 260">
                     <G>
-                      {WHEEL_SECTIONS.map((section, idx) => {
+                      {WHEEL_COLORS.map((color, idx) => {
                         const startAngle = idx * 45;
                         const endAngle = (idx + 1) * 45;
                         
@@ -239,26 +221,9 @@ export const SpinWheelModal = ({ visible, onClose, game, canSpinToday = true }: 
                         
                         const pathData = `M ${centerX} ${centerY} L ${x1} ${y1} A ${radius} ${radius} 0 0 1 ${x2} ${y2} Z`;
                         
-                        const midRad = (Math.PI * ((startAngle + endAngle) / 2 - 90)) / 180;
-                        const textX = centerX + (radius * 0.62) * Math.cos(midRad);
-                        const textY = centerY + (radius * 0.62) * Math.sin(midRad);
-                        const textRotation = (startAngle + endAngle) / 2;
-
                         return (
                           <G key={idx}>
-                            <Path d={pathData} fill={section.color} stroke="#ffffff" strokeWidth={1.5} />
-                            <G transform={`translate(${textX}, ${textY}) rotate(${textRotation + 90})`}>
-                              <SvgText
-                                textAnchor="middle"
-                                alignmentBaseline="middle"
-                                fill={section.textColor}
-                                fontSize={10}
-                                fontWeight="bold"
-                                fontFamily="PlusJakartaSans_500Medium"
-                              >
-                                {section.label}
-                              </SvgText>
-                            </G>
+                            <Path d={pathData} fill={color} stroke="#ffffff" strokeWidth={1.5} />
                           </G>
                         );
                       })}
@@ -280,7 +245,7 @@ export const SpinWheelModal = ({ visible, onClose, game, canSpinToday = true }: 
                   isSpinning ? 'opacity-50' : ''
                 }`}
                 onPress={startSpin}
-                disabled={isSpinning || isLoading}
+                disabled={isSpinning || isLoading || !game}
               >
                 <Text style={{ fontSize: ss(15) }} className="color-on-primary-fixed font-black tracking-widest uppercase">
                   {isSpinning ? t('spin.spinning', 'SPINNING...') : t('spin.spinNow', 'SPIN NOW')}
@@ -314,13 +279,13 @@ export const SpinWheelModal = ({ visible, onClose, game, canSpinToday = true }: 
                   Your Prize
                 </Text>
                 <Text style={{ fontSize: ss(32) }} className="font-headline text-white font-black text-center">
-                  {result?.prize?.label || 'Bonus Reward'}
+                  {result?.prize?.label ?? t('spin.prizeDetailsUnavailable', 'Prize details are unavailable.')}
                 </Text>
-                {result?.prize?.amount > 0 && (
+                {result?.prize?.amount > 0 && typeof result?.prize?.currency === 'string' && (
                   <View className="flex-row items-center mt-2 bg-white/10 px-3 py-1 rounded-full">
                     <Star size={rs(12)} color="#ffcc00" fill="#ffcc00" />
                     <Text style={{ fontSize: ss(11) }} className="font-label text-white ml-1 font-bold">
-                      +{result.prize.amount} YM added to wallet
+                      +{result.prize.amount} {result.prize.currency} {t('spin.addedToWallet', 'added to wallet')}
                     </Text>
                   </View>
                 )}

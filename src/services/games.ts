@@ -43,23 +43,37 @@ export const normalizeGamificationPayload = (raw: any): MobileGamificationState 
   };
 };
 
-const normalizeGame = (game: any, index: number): MobileGame => ({
-  id: game?.id ?? game?.game_id ?? index + 1,
-  type: String(game?.type ?? game?.game_type ?? game?.category ?? 'spin_wheel'),
-  title: String(game?.title ?? game?.name ?? `Game ${index + 1}`),
-  subtitle: game?.subtitle ? String(game.subtitle) : undefined,
-  description: game?.description ? String(game.description) : undefined,
-  active: game?.active !== false,
-  spin_cost: Number.isFinite(Number(game?.spin_cost)) ? Number(game.spin_cost) : undefined,
-  reward_pool: game?.reward_pool,
-  cooldown: Number.isFinite(Number(game?.cooldown)) ? Number(game.cooldown) : undefined,
-});
+const normalizeGame = (game: any): MobileGame | null => {
+  const id = game?.id ?? game?.game_id;
+  const type = game?.type ?? game?.game_type ?? game?.category;
+  const title = game?.title ?? game?.name;
+  if (
+    (typeof id !== 'string' && typeof id !== 'number') || !String(id).trim() ||
+    typeof type !== 'string' || !type.trim() ||
+    typeof title !== 'string' || !title.trim() ||
+    (game?.active !== undefined && typeof game.active !== 'boolean')
+  ) return null;
+
+  return {
+    id,
+    type: type.trim(),
+    title: title.trim(),
+    subtitle: typeof game?.subtitle === 'string' && game.subtitle.trim() ? game.subtitle.trim() : undefined,
+    description: typeof game?.description === 'string' && game.description.trim() ? game.description.trim() : undefined,
+    active: game?.active !== false,
+    spin_cost: Number.isFinite(Number(game?.spin_cost)) ? Number(game.spin_cost) : undefined,
+    reward_pool: game?.reward_pool,
+    cooldown: Number.isFinite(Number(game?.cooldown)) ? Number(game.cooldown) : undefined,
+  };
+};
 
 export const normalizeGamesPayload = (raw: any) => {
   const source = raw?.data ?? raw ?? {};
   const gamification = source.gamification ?? {};
   const gamesSource = source.games ?? source.active_games ?? source.catalog ?? source.items ?? [];
-  const games = Array.isArray(gamesSource) ? gamesSource.map(normalizeGame) : [];
+  const games = Array.isArray(gamesSource)
+    ? gamesSource.map(normalizeGame).filter((game): game is MobileGame => game !== null)
+    : [];
   const activeGames = games.filter((game) => game.active !== false);
 
   if (activeGames.length > 0) {

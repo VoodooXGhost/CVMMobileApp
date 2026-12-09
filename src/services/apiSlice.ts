@@ -208,7 +208,10 @@ const normalizeTransactionsData = (raw: any) => {
 
 const normalizeOffersData = (raw: any) => {
   const source = raw?.data ?? raw ?? {};
-  const list = source.offers ?? source.trending ?? [];
+  const list = source.offers ?? source.trending;
+  if (!Array.isArray(list)) {
+    throw new Error('Invalid CVM offers response: offers must be an array.');
+  }
   const offers = normalizeCustomerOffers(toArray(list))
     .filter((offer: any) => Boolean(offer?.id))
     .map((offer: any) => ({
@@ -228,7 +231,10 @@ const normalizeOffersData = (raw: any) => {
 
 const normalizeCvmMarketplace = (raw: any) => {
   const source = raw?.data ?? raw ?? {};
-  const rawList = source.offers ?? source.trending ?? (Array.isArray(source) ? source : []);
+  const rawList = source.offers ?? source.trending ?? (Array.isArray(source) ? source : undefined);
+  if (!Array.isArray(rawList)) {
+    throw new Error('Invalid CVM marketplace response: offers must be an array.');
+  }
   const offers = normalizeCustomerOffers(toArray(rawList))
     .filter((offer: any) => Boolean(offer?.id))
     .map((offer: any) => ({
@@ -391,8 +397,18 @@ const queryWithFallback = async (
     const result = await executeRequest(paths[index], api, extraOptions);
     lastResult = result;
     if (!result.error || !shouldTryFallback(result.error) || index === paths.length - 1) {
-      if (result.data) {
-        return { data: { data: normalizeEndpointData(endpointName, result.data) } };
+      if (result.data !== undefined) {
+        try {
+          return { data: { data: normalizeEndpointData(endpointName, result.data) } };
+        } catch (error: any) {
+          return {
+            error: {
+              status: 'CUSTOM_ERROR',
+              error: 'The server returned an invalid customer-feed response.',
+              data: { code: 'invalid_feed_contract', message: String(error?.message ?? 'Invalid feed contract.') },
+            },
+          };
+        }
       }
       return result;
     }

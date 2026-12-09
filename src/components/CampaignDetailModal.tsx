@@ -22,6 +22,13 @@ export default function CampaignDetailModal({ visible, onClose, campaign, onCust
   if (!campaign) return null;
 
   const hasCustomerAction = campaign.customer_action_enabled && campaign.action_type === 'ussd' && Boolean(onCustomerAction);
+  const actionUnavailableCopy = campaign.customer_action_unavailable_reason === 'stale'
+    ? t('campaign.actionNeedsRefresh', 'Refresh the offer to confirm it is still available. Activation is temporarily disabled.')
+    : campaign.customer_action_unavailable_reason === 'removed'
+      ? t('campaign.actionNoLongerAvailable', 'This offer is no longer available. No activation was started.')
+      : campaign.customer_action_unavailable_reason === 'not_approved'
+        ? t('campaign.actionNotApproved', 'Activation is not available for this offer right now.')
+        : '';
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
@@ -54,18 +61,18 @@ export default function CampaignDetailModal({ visible, onClose, campaign, onCust
 
             <View style={{ backgroundColor: Colors.surface_container_high, borderRadius: ss(12), padding: ss(16), gap: ss(12), marginBottom: ss(16) }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: ss(12) }}>
-              <Text style={{ fontSize: ss(12), fontWeight: '600', color: Colors.on_surface_variant }}>
+              <Text style={{ fontSize: Math.max(14, ss(12)), fontWeight: '600', color: Colors.on_surface_variant }}>
                 {t('campaign.category', 'Category')}
               </Text>
-              <Text style={{ flex: 1, textAlign: 'right', fontSize: ss(12), fontWeight: '700', color: Colors.primary }}>
+              <Text style={{ flex: 1, textAlign: 'right', fontSize: Math.max(14, ss(12)), fontWeight: '700', color: Colors.primary }}>
                 {translateCampaignCategory(campaign.category, t)}
               </Text>
             </View>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Text style={{ fontSize: ss(12), fontWeight: '600', color: Colors.on_surface_variant }}>
+              <Text style={{ fontSize: Math.max(14, ss(12)), fontWeight: '600', color: Colors.on_surface_variant }}>
                 {t('campaign.eligibility', 'Eligibility')}
               </Text>
-              <Text style={{ flex: 1, textAlign: 'right', fontSize: ss(12), fontWeight: '700', color: Colors.primary }}>
+              <Text style={{ flex: 1, textAlign: 'right', fontSize: Math.max(14, ss(12)), fontWeight: '700', color: Colors.primary }}>
                 {campaign.customer_eligible === true
                   ? t('campaign.eligibleForYou', 'Available to you.')
                   : campaign.customer_eligible === false
@@ -75,37 +82,37 @@ export default function CampaignDetailModal({ visible, onClose, campaign, onCust
             </View>
             {campaign.benefit ? (
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: ss(12) }}>
-                <Text style={{ fontSize: ss(12), fontWeight: '600', color: Colors.on_surface_variant }}>
+                <Text style={{ fontSize: Math.max(14, ss(12)), fontWeight: '600', color: Colors.on_surface_variant }}>
                   {t('campaign.benefit', 'Benefit')}
                 </Text>
-                <Text style={{ flex: 1, textAlign: 'right', fontSize: ss(12), fontWeight: '700', color: Colors.primary }}>
+                <Text style={{ flex: 1, textAlign: 'right', fontSize: Math.max(14, ss(12)), fontWeight: '700', color: Colors.primary }}>
                   {campaign.benefit}
                 </Text>
               </View>
             ) : null}
             {campaign.price !== undefined ? (
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: ss(12) }}>
-                <Text style={{ fontSize: ss(12), fontWeight: '600', color: Colors.on_surface_variant }}>
+                <Text style={{ fontSize: Math.max(14, ss(12)), fontWeight: '600', color: Colors.on_surface_variant }}>
                   {t('campaign.price', 'Price')}
                 </Text>
-                <Text style={{ flex: 1, textAlign: 'right', fontSize: ss(12), fontWeight: '700', color: Colors.primary }}>
+                <Text style={{ flex: 1, textAlign: 'right', fontSize: Math.max(14, ss(12)), fontWeight: '700', color: Colors.primary }}>
                   {formatOfferPrice(campaign.price, campaign.currency, language)}
                 </Text>
               </View>
             ) : null}
             {campaign.validity ? (
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: ss(12) }}>
-                <Text style={{ fontSize: ss(12), fontWeight: '600', color: Colors.on_surface_variant }}>
+                <Text style={{ fontSize: Math.max(14, ss(12)), fontWeight: '600', color: Colors.on_surface_variant }}>
                   {t('campaign.validity', 'Validity')}
                 </Text>
-                <Text style={{ flex: 1, textAlign: 'right', fontSize: ss(12), fontWeight: '700', color: Colors.primary }}>
+                <Text style={{ flex: 1, textAlign: 'right', fontSize: Math.max(14, ss(12)), fontWeight: '700', color: Colors.primary }}>
                   {campaign.validity}
                 </Text>
               </View>
             ) : null}
             {campaign.restrictions ? (
               <View style={{ gap: ss(4) }}>
-                <Text style={{ fontSize: ss(12), fontWeight: '600', color: Colors.on_surface_variant }}>
+                <Text style={{ fontSize: Math.max(14, ss(12)), fontWeight: '600', color: Colors.on_surface_variant }}>
                   {t('campaign.restrictions', 'Restrictions')}
                 </Text>
                 <Text style={{ fontSize: ss(14), fontWeight: '700', color: Colors.primary }}>
@@ -144,6 +151,12 @@ export default function CampaignDetailModal({ visible, onClose, campaign, onCust
               </View>
             ) : null}
             </View>
+
+            {actionUnavailableCopy ? (
+              <Text accessibilityRole="alert" style={{ fontSize: Math.max(14, ss(14)), color: Colors.on_surface_variant, marginBottom: ss(12) }}>
+                {actionUnavailableCopy}
+              </Text>
+            ) : null}
 
             {hasCustomerAction ? (
               <AppButton

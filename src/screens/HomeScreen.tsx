@@ -50,6 +50,7 @@ import {
   saveCampaignFavorites,
   normalizeOfferAsCampaignItem,
   shouldTreatCustomerFeedAsStale,
+  resolveCurrentCustomerActionItem,
 } from '../services/campaigns';
 import { useCampaignUssdAction } from '../hooks/useCampaignUssdAction';
 import CampaignDetailModal from '../components/CampaignDetailModal';
@@ -132,6 +133,11 @@ const HomeScreen = () => {
   const safeOffers = offersAreStale
     ? makeCustomerItemsReadOnly(normalizedOffers)
     : normalizedOffers;
+  const selectedCampaignForDetails = resolveCurrentCustomerActionItem(
+    selectedCampaign,
+    [...campaigns, ...safeOffers.map((offer) => normalizeOfferAsCampaignItem(offer))],
+    selectedCampaign?.item_kind === 'offer' ? offersAreStale : campaignsAreStale,
+  );
   const safeCategories = Array.from(new Set(safeOffers.map((offer) => offer.category).filter(Boolean)));
   const allCategoryLabel = t('common.all', 'All');
   const offerCategoryOptions = [
@@ -831,9 +837,9 @@ const HomeScreen = () => {
       </Modal>
 
       <CampaignDetailModal
-        visible={campaignActionVisible && Boolean(selectedCampaign)}
+        visible={campaignActionVisible && Boolean(selectedCampaignForDetails)}
         onClose={() => setCampaignActionVisible(false)}
-        campaign={selectedCampaign}
+        campaign={selectedCampaignForDetails}
         onCustomerAction={handleCampaignCustomerAction}
       />
 

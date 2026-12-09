@@ -8,7 +8,6 @@ import {
   ActivityIndicator,
   Image,
   Alert,
-  Share
 } from 'react-native';
 import { MotiView } from 'moti';
 import { 
@@ -17,16 +16,11 @@ import {
   Star,
   Zap,
   Gift,
-  UserCheck,
-  Video,
-  Link,
-  Users,
   Sparkles
 } from 'lucide-react-native';
 import { useGetHomeDataQuery, useGetOffersDataQuery, useGetGamesDataQuery, usePlayGameMutation, useRedeemOfferMutation } from '../services/apiSlice';
 import SpinWheelModal from '../components/SpinWheelModal';
 import LoyaltyTierCard from '../components/LoyaltyTierCard';
-import QuestRow from '../components/QuestRow';
 import RewardCatalogCard from '../components/RewardCatalogCard';
 import { shouldTrackImpression, track } from '../services/analytics';
 import { useI18n } from '../services/i18n';
@@ -162,32 +156,9 @@ const RewardsScreen = () => {
     );
   };
 
-  const handleReferral = async () => {
-    const referralCode = `TMCEL-PULSE-7851`;
-    const referralText = `Hey! Join me on Tmcel Pulse Rewards, use my referral code ${referralCode} to get 500 YelloMola instantly on sign up! Download here: https://www.tmcel.co.mz/`;
-    
-    Alert.alert(
-      t('rewards.referTitle', 'Refer a Friend & Earn 500 YM'),
-      `${t('rewards.referBody', "Share your referral code with friends. Once they register and complete their first spin, you'll both receive 500 YelloMola!")}\n\nYour Code: ${referralCode}`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { 
-          text: t('rewards.shareInvite', 'Share Invitation'), 
-          onPress: async () => {
-            try {
-              await Share.share({
-                message: referralText,
-                title: 'Tmcel Pulse Referral'
-              });
-            } catch (_error: any) {}
-          } 
-        }
-      ]
-    );
-  };
-
   const handleClaimDailyStreak = async () => {
-    const gameId = streakGame?.id ?? 'daily_streak';
+    if (!streakGame) return;
+    const gameId = streakGame.id;
     try {
       await track(
         'game_play_start',
@@ -245,8 +216,8 @@ const RewardsScreen = () => {
         </View>
         <LoyaltyTierCard loyalty={loyalty} />
 
-        {/* 2. Premium Streak Tracker */}
-        <TouchableOpacity
+        {/* Show streak controls only when CVM provides the state and its game. */}
+        {gamification && streakGame && <TouchableOpacity
           activeOpacity={0.9}
           disabled={isClaimingStreak}
           onPress={handleClaimDailyStreak}
@@ -261,8 +232,7 @@ const RewardsScreen = () => {
             <View className="flex-row items-center">
               <Flame size={rs(20)} color="#ea580c" fill="#ea580c" />
               <View className="ml-3">
-                <Text style={{ fontSize: ss(16) }} className="font-title font-bold text-on-surface">{gamification?.current_streak || 0} {t('rewards.dayStreak', 'Day Streak')}</Text>
-                <Text style={{ fontSize: ss(11) }} className="font-label text-on-surface-variant opacity-60">{t('rewards.multiplier', 'YelloMola multiplier: 1.2x')}</Text>
+                <Text style={{ fontSize: ss(16) }} className="font-title font-bold text-on-surface">{gamification.current_streak} {t('rewards.dayStreak', 'Day Streak')}</Text>
               </View>
             </View>
             <View className="bg-amber-500/10 px-3 py-1 rounded-full">
@@ -273,9 +243,9 @@ const RewardsScreen = () => {
             </View>
           
             <View className="flex-row justify-between items-center px-1">
-            {[1, 2, 3, 4, 5, 6, 7].map((day) => {
-              const active = day <= (gamification?.current_streak || 0);
-              const isToday = day === (gamification?.current_streak || 0);
+            {Array.from({ length: Math.min(gamification.milestone_target, 30) }, (_, index) => index + 1).map((day) => {
+              const active = day <= gamification.current_streak;
+              const isToday = day === gamification.current_streak;
               return (
                 <View key={day} className="items-center gap-1.5">
                   <View 
@@ -298,11 +268,11 @@ const RewardsScreen = () => {
             <View className="flex-row items-center mt-4 pt-3 border-t border-outline-variant gap-2">
             <Zap size={rs(12)} color="#ea580c" fill="#ea580c" />
             <Text style={{ fontSize: ss(10) }} className="font-caption font-semibold text-on-surface-variant">
-               {t('rewards.streakMilestone', 'Streak milestone: Mystery Box prize on Day {day}').replace('{day}', String(gamification?.milestone_target || 7))}
+               {t('rewards.streakMilestone', 'Next streak milestone: Day {day}').replace('{day}', String(gamification.milestone_target))}
             </Text>
             </View>
           </MotiView>
-        </TouchableOpacity>
+        </TouchableOpacity>}
 
         {/* 3. Spin-the-Wheel Hero Section */}
         <MotiView
@@ -315,6 +285,7 @@ const RewardsScreen = () => {
             style={{ height: width * 0.44 }} 
             className="bg-primary-container rounded-2xl flex-row overflow-hidden shadow-md relative active:opacity-95" 
             onPress={() => setSpinVisible(true)}
+            disabled={!primaryGame}
           >
             <View className="flex-1 p-5 justify-center z-10">
               <View className="flex-row items-center gap-2 mb-1">
@@ -323,16 +294,14 @@ const RewardsScreen = () => {
                   Daily Challenge
                 </Text>
               </View>
-              <Text style={{ fontSize: ss(22) }} className="font-headline font-black text-[#1c1600]">{t('rewards.spinTitle', 'Daily Spin Wheel')}</Text>
+              <Text style={{ fontSize: ss(22) }} className="font-headline font-black text-[#1c1600]">{primaryGame?.title ?? t('rewards.gameUnavailable', 'No games available right now')}</Text>
               <Text style={{ fontSize: ss(13) }} className="font-body text-[#1c1600] opacity-80 mt-0.5">
-                {canSpinToday 
-                  ? t('rewards.spinSubtitle', 'Spend 50 YM for a guaranteed prize!') 
-                  : t('rewards.spinLocked', 'You already spun today. Return tomorrow!')}
+                {primaryGame?.subtitle ?? primaryGame?.description ?? t('rewards.gameTermsUnavailable', 'Reward details will appear when provided by Tmcel.')}
               </Text>
               
               <View style={{ minHeight: rs(34) }} className="bg-[#1c1600] px-5 rounded-lg mt-4 align-self-start justify-center shadow-sm">
                 <Text style={{ fontSize: ss(10) }} className="font-title text-white font-black uppercase tracking-widest">
-                  {canSpinToday ? t('rewards.spinNow', 'SPIN NOW') : 'LOCKED'}
+                  {canSpinToday && primaryGame ? t('rewards.spinNow', 'SPIN NOW') : t('rewards.unavailable', 'UNAVAILABLE')}
                 </Text>
               </View>
             </View>
@@ -344,51 +313,7 @@ const RewardsScreen = () => {
           </TouchableOpacity>
         </MotiView>
 
-        {/* 4. Gamified Quests */}
-        <View className="mb-lg">
-           <Text style={{ fontSize: ss(18) }} className="font-title font-bold text-on-surface mb-md">{t('rewards.dailyQuests', 'Daily Challenges & Quests')}</Text>
-           
-           <QuestRow 
-             title={t('rewards.referFriend', 'Refer a Friend')}
-             description={t('rewards.earnPerReferral', 'Earn 500 YM for every successful registration')}
-             rewardText="500 YM"
-             progress={1}
-             target={3}
-             onPress={handleReferral}
-             icon={<Users size={rs(20)} color="#1c1600" />}
-           />
-
-           <QuestRow 
-             title={t('rewards.completeProfile', 'Complete Your Profile')}
-             description={t('rewards.completeProfileDesc', 'Fill in your name, email and details to qualify')}
-             rewardText="150 YM"
-             progress={1}
-             target={1}
-             icon={<UserCheck size={rs(20)} color="#1c1600" />}
-           />
-
-           <QuestRow 
-             title={t('rewards.watchVideo', 'Watch Partner Promo')}
-             description={t('rewards.watchVideoDesc', 'Watch a 15-second partner video booster')}
-             rewardText="100 YM"
-             progress={0}
-             target={1}
-             onPress={() => Alert.alert(t('common.info', 'Info'), t('quests.videoUnavailable', 'Partner video streams are currently updating. Please check back later.'))}
-             icon={<Video size={rs(20)} color="#1c1600" />}
-           />
-
-           <QuestRow 
-             title={t('rewards.linkAccount', 'Link mKesh Account')}
-             description={t('rewards.linkAccountDesc', 'Connect your mobile wallet for instant CVM benefits')}
-             rewardText="250 YM"
-             progress={0}
-             target={1}
-             onPress={() => Alert.alert(t('common.info', 'Info'), t('quests.mkeshLinkInProgress', 'Redirecting to secure wallet linkage portal...'))}
-             icon={<Link size={rs(20)} color="#1c1600" />}
-           />
-        </View>
-
-        {/* 5. Redemption Catalog Section */}
+        {/* 4. CVM-backed redemption catalogue */}
         <View className="mb-lg">
           <View className="flex-row justify-between items-center mb-md">
             <Text style={{ fontSize: ss(18) }} className="font-title font-bold text-on-surface">{t('rewards.featured', 'Featured Rewards')}</Text>

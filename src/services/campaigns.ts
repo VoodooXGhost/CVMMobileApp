@@ -34,6 +34,8 @@ export interface CampaignItem {
   benefit: string;
   price?: number | string;
   currency?: string;
+  promo_badge?: string;
+  discount_pct?: number;
   validity: string;
   restrictions?: string;
   time_window?: string;
@@ -44,6 +46,7 @@ export interface CampaignItem {
   action_type: CampaignActionType;
   action_payload: CampaignActionPayload;
   customer_action_enabled: boolean;
+  customer_action_unavailable_reason?: 'stale' | 'removed' | 'not_approved';
   is_purchasable: boolean;
   purchase_package_ref?: string;
   purchase_amount?: number;
@@ -576,6 +579,10 @@ export const normalizeCustomerOfferForDisplay = (item: any, index = 0) => {
     expiry: normalized.expiry,
     price: typeof price === 'number' || typeof price === 'string' ? price : undefined,
     currency: currency || undefined,
+    promo_badge: safeCustomerCopy(item?.promo_badge) || undefined,
+    discount_pct: Number.isFinite(Number(item?.discount_pct)) && Number(item?.discount_pct) > 0 && Number(item?.discount_pct) <= 100
+      ? Number(item.discount_pct)
+      : undefined,
     validity: normalized.validity,
     restrictions: normalized.restrictions,
     time_window: normalized.time_window,
@@ -592,7 +599,10 @@ export const normalizeCustomerOfferForDisplay = (item: any, index = 0) => {
 /** Use one CVM-only offer feed and sanitizer wherever customer offers are displayed. */
 export const normalizeCustomerMarketplaceOffers = (raw: any) => {
   const source = unwrapMarketplacePayload(raw);
-  const offers = Array.isArray(source.offers) ? source.offers : Array.isArray(source) ? source : [];
+  if (!Array.isArray(source.offers)) {
+    throw new Error('Invalid CVM offers response: offers must be an array.');
+  }
+  const offers = source.offers;
   return normalizeCustomerOffers(offers).map((offer, index) => normalizeCustomerOfferForDisplay(offer, index));
 };
 
@@ -602,7 +612,10 @@ export const normalizeCustomerMarketplaceOffers = (raw: any) => {
  */
 export const normalizeCustomerBundleCatalog = (raw: any) => {
   const source = unwrapMarketplacePayload(raw);
-  const packages = Array.isArray(source.packages) ? source.packages : [];
+  if (!Array.isArray(source.packages)) {
+    throw new Error('Invalid CVM package catalogue response: packages must be an array.');
+  }
+  const packages = source.packages;
 
   return normalizeCustomerOffers(packages)
     // Catalogue entries can be audience-scoped; unknown eligibility is not public approval.
@@ -715,6 +728,27 @@ export const makeCustomerItemsReadOnly = <T extends Record<string, any>>(items: 
     } as unknown as T;
   });
 
+/** Rebind an open detail sheet to the validated feed and fail closed when it is stale or absent. */
+export const resolveCurrentCustomerActionItem = (
+  selected: CampaignItem | null,
+  currentItems: CampaignItem[],
+  isStale: boolean,
+): CampaignItem | null => {
+  if (!selected) return null;
+  const current = currentItems.find((item) =>
+    item.id === selected.id && (item.item_kind ?? 'campaign') === (selected.item_kind ?? 'campaign'),
+  );
+  if (!selected.customer_action_enabled || selected.action_type !== 'ussd') return current ?? selected;
+  if (!isStale && current?.customer_action_enabled && current.action_type === 'ussd') return current;
+
+  const readOnly = makeCustomerItemsReadOnly([current ?? selected])[0];
+  return {
+    ...readOnly,
+    customer_eligible: isStale ? readOnly.customer_eligible : false,
+    customer_action_unavailable_reason: isStale ? 'stale' : current ? 'not_approved' : 'removed',
+  };
+};
+
 /** A cached feed remains non-actionable until a refresh has completed successfully. */
 export const shouldTreatCustomerFeedAsStale = (
   hasCachedData: boolean,
@@ -754,12 +788,13 @@ export const formatCampaignExpiry = (value: string, language: 'en' | 'pt') => {
 
 export const normalizeCampaignFeed = (raw: any) => {
   const source = raw?.data ?? raw ?? {};
-  const campaigns = Array.isArray(source.campaigns)
-    ? source.campaigns
-        .filter((campaign: any) => hasStableCvmItemId(sourceCvmItemId(campaign)))
-        .filter(isCustomerVisibleCampaign)
-        .map((campaign: any, index: number) => normalizeCampaignItem(campaign, index))
-    : [];
+  if (!Array.isArray(source.campaigns)) {
+    throw new Error('Invalid CVM campaign response: campaigns must be an array.');
+  }
+  const campaigns = source.campaigns
+    .filter((campaign: any) => hasStableCvmItemId(sourceCvmItemId(campaign)))
+    .filter(isCustomerVisibleCampaign)
+    .map((campaign: any, index: number) => normalizeCampaignItem(campaign, index));
   const categories = Array.from(new Set(campaigns.map((item) => item.category).filter(Boolean)));
   return {
     campaigns,

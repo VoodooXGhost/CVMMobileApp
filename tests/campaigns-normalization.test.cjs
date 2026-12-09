@@ -32,6 +32,7 @@ new Function('require', 'exports', 'module', compiled)(
 
 const {
   normalizeCampaignFeed,
+  resolveCurrentCustomerActionItem,
   normalizeCampaignItem,
   normalizeOfferAsCampaignItem,
   normalizeCustomerOffers,
@@ -385,6 +386,31 @@ test('stale customer items retain display terms but cannot start an activation a
   assert.equal(stale[0].purchase_package_ref, undefined);
 });
 
+test('selected campaign actions are revalidated against the current feed and freshness', () => {
+  const selected = {
+    id: '91', item_kind: 'campaign', title: 'Old title', customer_action_enabled: true,
+    action_type: 'ussd', action_payload: { ussd_code: '*123#' },
+  };
+  const current = { ...selected, title: 'Current title' };
+
+  assert.equal(resolveCurrentCustomerActionItem(selected, [current], false), current);
+  const stale = resolveCurrentCustomerActionItem(selected, [current], true);
+  assert.equal(stale.customer_action_enabled, false);
+  assert.equal(stale.customer_action_unavailable_reason, 'stale');
+  const removed = resolveCurrentCustomerActionItem(selected, [], false);
+  assert.equal(removed.customer_action_enabled, false);
+  assert.equal(removed.customer_action_unavailable_reason, 'removed');
+  const modal = fs.readFileSync(path.join(__dirname, '../src/components/CampaignDetailModal.tsx'), 'utf8');
+  assert.match(modal, /customer_action_unavailable_reason/);
+});
+
+test('malformed successful campaign and package payloads are not normalized as empty feeds', () => {
+  assert.throws(() => normalizeCampaignFeed({ data: {} }), /campaigns.*array/i);
+  assert.throws(() => normalizeCustomerBundleCatalog({ data: { services: [] } }), /packages.*array/i);
+  assert.deepEqual(normalizeCampaignFeed({ data: { campaigns: [] } }).campaigns, []);
+  assert.deepEqual(normalizeCustomerBundleCatalog({ data: { packages: [] } }), []);
+});
+
 test('cached customer items stay read-only for the entire retry and re-enable only after success', () => {
   assert.equal(shouldTreatCustomerFeedAsStale(true, true, false), true);
   assert.equal(shouldTreatCustomerFeedAsStale(true, false, true), true);
@@ -650,7 +676,7 @@ test('information-only service normalization is separate and rejects any enabled
   assert.match(services[0].localizations['pt-MZ'].channel_instructions.sms, /<número do destinatário>/);
   assert.equal('price' in services[0], false);
   assert.equal('customer_action_enabled' in services[0], false);
-  assert.deepEqual(normalizeCustomerBundleCatalog(payload), []);
+  assert.throws(() => normalizeCustomerBundleCatalog(payload), /packages.*array/i);
   assert.deepEqual(normalizeInformationOnlyServices({ services: [{ ...payload.data.services[0], status: 'active' }] }), []);
   assert.deepEqual(normalizeInformationOnlyServices({ services: [{ ...payload.data.services[0], visible_to_mobile: false }] }), []);
   assert.deepEqual(normalizeInformationOnlyServices({ services: [{ ...payload.data.services[0], actions: {} }] }), []);
@@ -1053,6 +1079,25 @@ test('normalizes offer card copy and drops operator metadata before display', ()
   assert.equal(offer.category, 'Offer');
   assert.equal(offer.price, 20);
   assert.equal('segment_names' in offer, false);
+});
+
+test('preserves only customer-safe CVM promotion fields for offer cards', () => {
+  const offer = normalizeCustomerOfferForDisplay({
+    id: 12,
+    title: 'Customer bundle',
+    summary: 'An approved customer offer',
+    benefit: 'Extra data',
+    status: 'active',
+    visible_to_mobile: true,
+    eligibility: true,
+    promo_badge: 'BONUS DATA',
+    discount_pct: 15,
+    internal_campaign_code: 'operator-only',
+  });
+
+  assert.equal(offer.promo_badge, 'BONUS DATA');
+  assert.equal(offer.discount_pct, 15);
+  assert.equal('internal_campaign_code' in offer, false);
 });
 
 test('unwraps the RTK Query data envelope so Marketplace can render the CVM feed', () => {
