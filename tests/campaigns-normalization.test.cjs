@@ -1747,10 +1747,11 @@ test('USSD handoff is wired to the explicit dialer adapter', () => {
 
 test('Android USSD launch uses ACTION_DIAL without phone-call permission', () => {
   const dialerSource = fs.readFileSync(path.join(__dirname, '../src/services/ussdDialer.ts'), 'utf8');
-  const manifest = fs.readFileSync(path.join(__dirname, '../android/app/src/main/AndroidManifest.xml'), 'utf8');
+  // Expo generates the native manifest during prebuild, so clean CI validates its source config.
+  const appConfig = JSON.parse(fs.readFileSync(path.join(__dirname, '../app.json'), 'utf8'));
   assert.match(dialerSource, /android\.intent\.action\.DIAL/);
   assert.doesNotMatch(dialerSource, /android\.intent\.action\.CALL/);
-  assert.doesNotMatch(manifest, /android\.permission\.CALL_PHONE/);
+  assert.ok(appConfig.expo.android.blockedPermissions.includes('android.permission.CALL_PHONE'));
 });
 
 test('legacy generic campaign launcher cannot bypass confirmed USSD handoff', async () => {
