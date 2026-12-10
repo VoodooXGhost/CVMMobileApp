@@ -6,6 +6,7 @@ import { invalidateAuthSession, refreshAuthSession } from './session';
 import { normalizeLoyaltyPayload } from './loyalty';
 import { normalizeGamesPayload, normalizeGamificationPayload } from './games';
 import { normalizeUsagePayload } from './usageSummary';
+import { describeFeedFailure } from './feedDiagnostics';
 import {
   CUSTOMER_CAMPAIGNS_FEED_PATHS,
   CUSTOMER_OFFERS_FEED_PATHS,
@@ -392,15 +393,27 @@ const queryWithFallback = async (
   extraOptions: any,
   endpointName: string,
 ) => {
+  const reportFailure = (failure: { status?: unknown; originalStatus?: unknown }) => {
+    const diagnostic = describeFeedFailure(runtimeConfig.profile, endpointName, failure);
+    if (diagnostic) console.warn('[mobile] CVM feed failed', diagnostic);
+  };
   let lastResult: any = null;
   for (let index = 0; index < paths.length; index += 1) {
-    const result = await executeRequest(paths[index], api, extraOptions);
+    let result;
+    try {
+      result = await executeRequest(paths[index], api, extraOptions);
+    } catch (error) {
+      reportFailure({});
+      throw error;
+    }
+    if (result.error) reportFailure(result.error);
     lastResult = result;
     if (!result.error || !shouldTryFallback(result.error) || index === paths.length - 1) {
       if (result.data !== undefined) {
         try {
           return { data: { data: normalizeEndpointData(endpointName, result.data) } };
         } catch (error: any) {
+          reportFailure({ status: 'CUSTOM_ERROR', originalStatus: result.meta?.response?.status });
           return {
             error: {
               status: 'CUSTOM_ERROR',

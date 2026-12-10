@@ -764,7 +764,8 @@ export const normalizeInformationOnlyServices = (raw: any) => {
 
 /** Do not let RTK Query's retained cache surface offers after a feed error. */
 export const resolveCustomerMarketplaceOffers = (raw: any, hasError = false) =>
-  hasError ? [] : normalizeCustomerMarketplaceOffers(raw);
+  // RTK Query starts with undefined data while a request is pending; avoid crashing the screen on first render.
+  hasError || raw == null ? [] : normalizeCustomerMarketplaceOffers(raw);
 
 /** Keep cached customer terms visible during outages without preserving executable actions. */
 export const makeCustomerItemsReadOnly = <T extends Record<string, any>>(items: T[]): T[] =>

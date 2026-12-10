@@ -8,8 +8,8 @@ const config = JSON.parse(fs.readFileSync(path.join(__dirname, '../app.json'), '
 const versionCodeHelper = path.join(__dirname, '../scripts/get-play-version-code.js');
 
 test('Android release excludes unused elevated and external-storage permissions', () => {
-  assert.equal(config.version, '1.0.2');
-  assert.equal(config.android.versionCode, 10);
+  assert.equal(config.version, '1.0.3');
+  assert.equal(config.android.versionCode, 11);
   const blocked = new Set(config.android.blockedPermissions);
   for (const permission of [
     'android.permission.READ_EXTERNAL_STORAGE',

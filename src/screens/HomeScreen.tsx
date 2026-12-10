@@ -153,7 +153,7 @@ const HomeScreen = () => {
   const offersAreStale = shouldTreatCustomerFeedAsStale(
     Boolean(marketplaceResponse), isMarketplaceFetching, Boolean(marketplaceError),
   );
-  const normalizedOffers = resolveCustomerMarketplaceOffers(marketplaceResponse)
+  const normalizedOffers = resolveCustomerMarketplaceOffers(marketplaceResponse, Boolean(marketplaceError))
     .map((item) => applyCustomerLocalization(item, language));
   const safeOffers = offersAreStale
     ? makeCustomerItemsReadOnly(normalizedOffers)

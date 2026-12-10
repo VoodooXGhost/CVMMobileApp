@@ -1039,6 +1039,10 @@ test('offer feed selection never renders cached rows after an API error', () => 
   assert.equal(resolveCustomerMarketplaceOffers(cachedPayload, false).length, 1);
 });
 
+test('offer feed selection treats an absent initial query result as loading, not malformed data', () => {
+  assert.deepEqual(resolveCustomerMarketplaceOffers(undefined), []);
+});
+
 test('offer category filtering uses a stable all key independent of translated labels', () => {
   const offers = [{ category: 'Data' }, { category: 'Voice' }];
   assert.deepEqual(filterCustomerItemsByCategory(offers, 'all'), offers);

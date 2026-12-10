@@ -1,5 +1,38 @@
 # Tmcel Mobile App Production Architecture
 
+## BlueStacks Feed Loading Failure (10 December 2026)
+
+- The installed preview was `mz.tmcel.superapp.preview`, version
+  `1.0.2-preview`, version code `10`, using the HTTPS API origin
+  `https://apigw2.tmcel.mz`.
+- Filtered emulator logs show login returned a token, followed immediately by a
+  fatal React Native JS exception in Home: `normalizeCustomerMarketplaceOffers`
+  rejected the initial undefined RTK Query result before the offers request had
+  completed. The same unsafe call pattern existed in Marketplace.
+- The client now treats an absent initial result or an API error as no current
+  offer rows, while preserving strict validation for a completed malformed
+  response. A regression test covers the initial loading state.
+- A fresh BlueStacks preview is version `1.0.3-preview`, version code `11`.
+  Automated tests pass. Authenticated Home/Services/Marketplace feed status and
+  response shape remain under CVM-side verification; the client crash fix alone
+  does not prove those feeds are healthy.
+- The signed-in BlueStacks retest opened all three tabs without crashing, but
+  Home and Services reported errors and Store reported separate campaign,
+  offer, and catalogue errors. The CVM team was asked to correlate gateway
+  outcomes. The device registration `422` is a separate POST, not evidence
+  that any of the feed GETs failed for the same reason.
+- The validation profile reports only allowlisted feed identifiers and HTTP
+  or failure-class statuses. It does not log credentials, subscriber data,
+  response bodies, or raw error messages. Production does not emit this
+  diagnostic.
+- On the authenticated diagnostic retest at 18:20 Africa/Maputo, the public
+  gateway returned HTTP `500` for Home, campaigns, offers, and the package
+  catalogue. Services shares the Home dependency. CVM must correlate the
+  authenticated server exception before a fix can be verified end to end;
+  anonymous `401` and health `200` do not exercise that path.
+- No CVM records, campaigns, offers, customer data, purchase, or USSD state was
+  changed.
+
 ## Play Internal Testing Check (8 December 2026)
 
 - Play Console still serves internal version code `4` (`1.0.0`), released on

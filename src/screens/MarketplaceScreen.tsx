@@ -63,7 +63,7 @@ const MarketplaceScreen = () => {
 
   const campaignPayload = unwrapMarketplacePayload(campaignFeed);
   const packageCatalogPayload = unwrapMarketplacePayload(packageCatalog);
-  const safeOffers = resolveCustomerMarketplaceOffers(marketplaceData)
+  const safeOffers = resolveCustomerMarketplaceOffers(marketplaceData, Boolean(offersHaveError))
     .map((item) => applyCustomerLocalization(item, language));
   const safeCampaigns: CampaignItem[] = getNormalizedCampaignItems(campaignPayload)
     .map((item) => applyCustomerLocalization(item, language));
