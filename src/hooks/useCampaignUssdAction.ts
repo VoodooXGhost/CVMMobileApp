@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { Alert, Linking } from 'react-native';
+import { Alert } from 'react-native';
 import {
   CampaignItem,
   performCampaignUssdHandoff,
@@ -10,6 +10,7 @@ import {
 } from '../services/apiSlice';
 import { useI18n } from '../services/i18n';
 import { track } from '../services/analytics';
+import { openUssdDialer } from '../services/ussdDialer';
 
 /** Confirms customer intent, records it in CVM, then opens only CVM-approved USSD. */
 export const useCampaignUssdAction = (screen: 'home' | 'marketplace') => {
@@ -27,7 +28,7 @@ export const useCampaignUssdAction = (screen: 'home' | 'marketplace') => {
           createAttempt: (body) => createAttempt(body).unwrap(),
           updateAttempt: (attemptId, body) =>
             updateAttempt({ attemptId, status: body.status }).unwrap(),
-          openURL: (uri) => Linking.openURL(uri),
+          openDialer: openUssdDialer,
           idempotencyKey,
         });
         track(

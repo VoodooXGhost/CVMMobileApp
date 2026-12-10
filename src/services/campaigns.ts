@@ -170,6 +170,10 @@ export const applyCustomerLocalization = <T extends Record<string, any>>(
   const requestedLocale = language === 'pt' ? 'pt-MZ' : 'en';
   const localizations = safeObject(item.localizations);
   const requested = completeCustomerLocalization(item, localizations[requestedLocale]);
+  // Keep USSD disabled until Tmcel has approved complete Mozambique Portuguese action copy.
+  const missingPortugueseActionCopy = Boolean(
+    item.customer_action_enabled && !completeCustomerLocalization(item, localizations['pt-MZ']),
+  );
   const defaultLocale = safeText(item.default_locale, '');
   const fallback = requested || (defaultLocale && defaultLocale !== requestedLocale
     ? completeCustomerLocalization(item, localizations[defaultLocale])
@@ -192,7 +196,7 @@ export const applyCustomerLocalization = <T extends Record<string, any>>(
 
   const isLanguageFallback = Boolean(!requested && defaultLocale && defaultLocale !== requestedLocale);
 
-  const actionFields = item.customer_action_enabled && !isLanguageFallback
+  const actionFields = item.customer_action_enabled && !isLanguageFallback && !missingPortugueseActionCopy
     ? {
         cta_label: fallback.actionLabel,
         ...(item.menu_instructions && fallback.actionInstructions
@@ -209,7 +213,7 @@ export const applyCustomerLocalization = <T extends Record<string, any>>(
   return {
     ...item,
     customer_copy_is_fallback: isLanguageFallback,
-    ...(isLanguageFallback && item.customer_action_enabled
+    ...(item.customer_action_enabled && (isLanguageFallback || missingPortugueseActionCopy)
       ? {
           customer_action_enabled: false,
           action_type: 'none' as const,
@@ -950,15 +954,15 @@ export const performCampaignUssdHandoff = async (
   adapters: {
     createAttempt: (body: CampaignActionAttemptRequest) => Promise<any>;
     updateAttempt: (attemptId: string, body: { status: 'handoff_requested' | 'handoff_failed' }) => Promise<any>;
-    openURL: (uri: string) => Promise<any>;
+    openDialer: (ussdCode: string) => Promise<any>;
     idempotencyKey?: string;
   },
 ) => {
   if (!item.customer_action_enabled || item.action_type !== 'ussd') {
     throw new Error('This item does not have an approved Tmcel phone-menu action.');
   }
-  const uri = buildCampaignActionUri(item);
-  if (!uri) throw new Error('The approved phone-menu target is invalid.');
+  const ussdCode = safeUssdTarget(item.action_payload?.ussd_code ?? item.action_payload?.ussd);
+  if (!ussdCode) throw new Error('The approved phone-menu target is invalid.');
 
   if (!hasPositiveNumericCvmId(item.id)) {
     throw new Error('The CVM item identifier is invalid.');
@@ -984,7 +988,7 @@ export const performCampaignUssdHandoff = async (
   }
 
   try {
-    await adapters.openURL(uri);
+    await adapters.openDialer(ussdCode);
   } catch (error) {
     try {
       await adapters.updateAttempt(attemptId, { status: 'handoff_failed' });
@@ -1005,25 +1009,15 @@ export const performCampaignUssdHandoff = async (
 };
 
 export const launchCampaignAction = async (campaign: CampaignItem) => {
+  if (campaign.action_type === 'ussd') {
+    throw new Error('USSD actions must use the confirmed CVM handoff flow.');
+  }
   const uri = buildCampaignActionUri(campaign);
   if (!uri) {
     throw new Error('Campaign action is missing a launch target.');
   }
 
-  const fallbackUri =
-    campaign.action_type === 'ussd'
-      ? `tel:${String(campaign.action_payload?.dial_code || campaign.action_payload?.ussd || '').replace(/#/g, '%23')}`
-      : null;
-
   const canOpen = await Linking.canOpenURL(uri);
-  if (!canOpen && fallbackUri) {
-    const fallbackCanOpen = await Linking.canOpenURL(fallbackUri);
-    if (fallbackCanOpen) {
-      await Linking.openURL(fallbackUri);
-      return { success: true, uri: fallbackUri, usedFallback: true };
-    }
-  }
-
   if (!canOpen && Platform.OS !== 'web') {
     throw new Error('This device cannot open the requested campaign action.');
   }

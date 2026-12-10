@@ -57,6 +57,7 @@ const {
   unwrapMarketplacePayload,
   getNormalizedCampaignItems,
   performCampaignUssdHandoff,
+  launchCampaignAction,
 } = campaignModule.exports;
 
 const localizationFixture = () => ({
@@ -139,6 +140,18 @@ test('Portuguese customer copy never silently falls back to English or keeps act
 
   assert.equal(localized.title, 'English title');
   assert.equal(localized.customer_copy_is_fallback, true);
+  assert.equal(localized.customer_action_enabled, false);
+  assert.equal(localized.action_type, 'none');
+  assert.equal(localized.customer_action_unavailable_reason, 'localization_missing');
+});
+
+test('USSD actions stay disabled in every app language until CVM supplies complete pt-MZ action copy', () => {
+  const campaign = localizationFixture();
+  delete campaign.localizations['pt-MZ'];
+
+  const localized = applyCustomerLocalization(campaign, 'en');
+
+  assert.equal(localized.title, 'English title');
   assert.equal(localized.customer_action_enabled, false);
   assert.equal(localized.action_type, 'none');
   assert.equal(localized.customer_action_unavailable_reason, 'localization_missing');
@@ -1709,14 +1722,14 @@ test('records confirmed attempt before opening USSD and then marks handoff reque
       calls.push(['record', body]);
       return { data: { attempt_id: 'attempt-1' } };
     },
-    openURL: async (uri) => calls.push(['open', uri]),
+    openDialer: async (ussdCode) => calls.push(['open-dialer', ussdCode]),
     updateAttempt: async (_attemptId, body) => calls.push(['status', body]),
     idempotencyKey: 'test-action-key',
   });
 
-  assert.deepEqual(calls.map(([name]) => name), ['record', 'open', 'status']);
+  assert.deepEqual(calls.map(([name]) => name), ['record', 'open-dialer', 'status']);
   assert.equal(calls[0][1].campaign_id, 81);
-  assert.equal(calls[1][1], 'tel:*123%23');
+  assert.equal(calls[1][1], '*123#');
   assert.equal(calls[2][1].status, 'handoff_requested');
   assert.equal(result.outcome, 'unknown');
 });
@@ -1725,6 +1738,26 @@ test('USSD confirmation shows the exact CVM-approved dial string before handoff'
   const hookSource = fs.readFileSync(path.join(__dirname, '../src/hooks/useCampaignUssdAction.ts'), 'utf8');
   const confirmation = hookSource.slice(hookSource.indexOf('const confirmationBody'), hookSource.indexOf("t('campaign.confirmUssdTitle'"));
   assert.match(confirmation, /item\.action_payload\.ussd_code/);
+});
+
+test('USSD handoff is wired to the explicit dialer adapter', () => {
+  const hookSource = fs.readFileSync(path.join(__dirname, '../src/hooks/useCampaignUssdAction.ts'), 'utf8');
+  assert.match(hookSource, /openDialer:\s*openUssdDialer/);
+});
+
+test('Android USSD launch uses ACTION_DIAL without phone-call permission', () => {
+  const dialerSource = fs.readFileSync(path.join(__dirname, '../src/services/ussdDialer.ts'), 'utf8');
+  const manifest = fs.readFileSync(path.join(__dirname, '../android/app/src/main/AndroidManifest.xml'), 'utf8');
+  assert.match(dialerSource, /android\.intent\.action\.DIAL/);
+  assert.doesNotMatch(dialerSource, /android\.intent\.action\.CALL/);
+  assert.doesNotMatch(manifest, /android\.permission\.CALL_PHONE/);
+});
+
+test('legacy generic campaign launcher cannot bypass confirmed USSD handoff', async () => {
+  await assert.rejects(
+    launchCampaignAction({ action_type: 'ussd', action_payload: { ussd_code: '*123#' } }),
+    /confirmed CVM handoff/,
+  );
 });
 
 test('does not open USSD when the attempt record fails and records handoff failure', async () => {
@@ -1741,7 +1774,7 @@ test('does not open USSD when the attempt record fails and records handoff failu
   await assert.rejects(
     performCampaignUssdHandoff(item, {
       createAttempt: async () => { throw new Error('CVM unavailable'); },
-      openURL: async (uri) => opened.push(uri),
+      openDialer: async (ussdCode) => opened.push(ussdCode),
       updateAttempt: async () => {},
       idempotencyKey: 'test-action-key',
     }),
@@ -1750,7 +1783,7 @@ test('does not open USSD when the attempt record fails and records handoff failu
   assert.deepEqual(opened, []);
 });
 
-test('records failed OS handoff without claiming purchase success', async () => {
+test('records failed dialer handoff without claiming purchase success', async () => {
   const item = normalizeCampaignItem({
     id: 81,
     status: 'active',
@@ -1764,7 +1797,7 @@ test('records failed OS handoff without claiming purchase success', async () => 
   await assert.rejects(
     performCampaignUssdHandoff(item, {
       createAttempt: async () => ({ data: { attempt_id: 'attempt-2' } }),
-      openURL: async () => { throw new Error('No phone app'); },
+      openDialer: async () => { throw new Error('No phone app'); },
       updateAttempt: async (_attemptId, body) => statuses.push(body.status),
       idempotencyKey: 'test-action-key-2',
     }),
