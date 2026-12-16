@@ -251,6 +251,12 @@ test('Marketplace provides a direct jump to the CVM package catalogue', () => {
   assert.match(source, /onLayout=\{\(event\) => setPackageSectionY/);
 });
 
+test('Marketplace offer cards expose the CVM-approved USSD CTA', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
+  assert.match(source, /product\.customer_action_enabled\s*\n?\s*\? \(product\.cta_label \|\| t\('campaign\.continueViaTmcel'/);
+  assert.match(source, /actionLabel: product\.customer_action_enabled/);
+});
+
 test('Marketplace shows an explicit empty state at the package jump target', () => {
   const source = fs.readFileSync(path.join(__dirname, '../src/screens/MarketplaceScreen.tsx'), 'utf8');
   const translations = fs.readFileSync(path.join(__dirname, '../src/services/i18n.tsx'), 'utf8');

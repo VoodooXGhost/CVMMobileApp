@@ -403,7 +403,9 @@ const MarketplaceScreen = () => {
                     <TouchableOpacity
                       accessibilityRole="button"
                       accessibilityLabel={buildMarketplaceOfferAccessibilityLabel({
-                        actionLabel: t('campaign.viewDetails', 'View Details'),
+                        actionLabel: product.customer_action_enabled
+                          ? (product.cta_label || t('campaign.continueViaTmcel', 'Continue via Tmcel'))
+                          : t('campaign.viewDetails', 'View Details'),
                         title: product.title,
                         promoBadge: product.promo_badge,
                         discountPercent: product.discount_pct,
@@ -422,7 +424,9 @@ const MarketplaceScreen = () => {
                       className="bg-primary rounded-lg justify-center items-center active:bg-primary-container"
                     >
                       <Text style={{ fontSize: ss(12) }} className="font-black text-white">
-                          {t('campaign.viewDetails', 'View Details')}
+                          {product.customer_action_enabled
+                            ? (product.cta_label || t('campaign.continueViaTmcel', 'Continue via Tmcel'))
+                            : t('campaign.viewDetails', 'View Details')}
                       </Text>
                     </TouchableOpacity>
                   </View>
