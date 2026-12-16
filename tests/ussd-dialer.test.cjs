@@ -33,8 +33,8 @@ const mockRequire = (moduleName) => {
   if (moduleName === 'expo-intent-launcher') {
     return {
       startActivityAsync: async (...args) => {
-        if (intentShouldFail) throw new Error('No DIAL activity');
         intentCalls.push(args);
+        if (intentShouldFail) throw new Error('No DIAL activity');
       },
     };
   }
@@ -60,7 +60,12 @@ test('Android falls back to the dial URI when the intent launcher has no handler
   intentShouldFail = true;
   linkShouldFail = false;
   await openUssdDialer('*123#');
-  assert.deepEqual(intentCalls, []);
+  assert.deepEqual(intentCalls, [
+    ['android.intent.action.DIAL', { data: 'tel:*123%23' }],
+    ['android.intent.action.DIAL', { data: 'tel:*123#' }],
+    ['android.intent.action.VIEW', { data: 'tel:*123%23' }],
+    ['android.intent.action.VIEW', { data: 'tel:*123#' }],
+  ]);
   assert.deepEqual(linkCalls, ['tel:*123%23']);
   intentShouldFail = false;
 });
@@ -79,6 +84,7 @@ test('reports the approved code when Android has no dialer or URI handler', asyn
 test('invalid CVM USSD targets are rejected before reaching the native dialer', async () => {
   intentShouldFail = false;
   linkShouldFail = false;
+  intentCalls.length = 0;
   await assert.rejects(openUssdDialer('*123#;1'), /invalid/i);
   assert.equal(intentCalls.length, 0);
 });

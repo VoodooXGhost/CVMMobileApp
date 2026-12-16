@@ -14,33 +14,45 @@ export class UssdDialerUnavailableError extends Error {
   }
 }
 
-/** Opens the handset dialer with a CVM-approved code; it never places a call itself. */
+/**
+ * Opens the handset dialer with a CVM-approved code; it never places a call itself.
+ * Samsung and carrier dialers differ in whether they accept an encoded or raw
+ * hash in a tel URI, so try both forms through safe, user-confirmed intents.
+ */
 export const openUssdDialer = async (ussdCode: string): Promise<void> => {
   const code = String(ussdCode ?? '').trim();
   if (!USSD_PATTERN.test(code)) {
     throw new Error('The approved Tmcel USSD code is invalid.');
   }
 
-  const dialUri = `tel:${code.replace(/#/g, '%23')}`;
+  const encodedDialUri = `tel:${code.replace(/#/g, '%23')}`;
+  const rawDialUri = `tel:${code}`;
 
   if (Platform.OS === 'android') {
-    try {
-      await IntentLauncher.startActivityAsync('android.intent.action.DIAL', { data: dialUri });
-      return;
-    } catch {
-      // Some Android environments, including BlueStacks, do not register a DIAL activity.
-      // Try React Native's URI resolver before reporting that the device cannot dial.
+    const attempts: Array<() => Promise<unknown>> = [
+      () => IntentLauncher.startActivityAsync('android.intent.action.DIAL', { data: encodedDialUri }),
+      () => IntentLauncher.startActivityAsync('android.intent.action.DIAL', { data: rawDialUri }),
+      // A few Samsung builds expose the phone handler through VIEW but not DIAL.
+      () => IntentLauncher.startActivityAsync('android.intent.action.VIEW', { data: encodedDialUri }),
+      () => IntentLauncher.startActivityAsync('android.intent.action.VIEW', { data: rawDialUri }),
+      () => Linking.openURL(encodedDialUri),
+      () => Linking.openURL(rawDialUri),
+    ];
+
+    for (const attempt of attempts) {
       try {
-        await Linking.openURL(dialUri);
+        await attempt();
         return;
       } catch {
-        throw new UssdDialerUnavailableError(code);
+        // Continue through compatible non-calling handlers before reporting failure.
       }
     }
+
+    throw new UssdDialerUnavailableError(code);
   }
 
   try {
-    await Linking.openURL(dialUri);
+    await Linking.openURL(encodedDialUri);
   } catch {
     throw new UssdDialerUnavailableError(code);
   }
