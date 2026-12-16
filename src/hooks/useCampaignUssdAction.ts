@@ -10,7 +10,7 @@ import {
 } from '../services/apiSlice';
 import { useI18n } from '../services/i18n';
 import { track } from '../services/analytics';
-import { openUssdDialer } from '../services/ussdDialer';
+import { openUssdDialer, UssdDialerUnavailableError } from '../services/ussdDialer';
 
 /** Confirms customer intent, records it in CVM, then opens only CVM-approved USSD. */
 export const useCampaignUssdAction = (screen: 'home' | 'marketplace') => {
@@ -52,9 +52,12 @@ export const useCampaignUssdAction = (screen: 'home' | 'marketplace') => {
           );
           return;
         }
+        const unavailableMessage = error instanceof UssdDialerUnavailableError
+          ? `${t('campaign.ussdHandoffUnavailable', 'Este dispositivo não tem uma aplicação de telefone para abrir o menu USSD. Tente num telemóvel com SIM Tmcel.')}\n\n${t('campaign.ussdTargetLabel', 'Código USSD da Tmcel')}: ${error.ussdCode}`
+          : t('campaign.ussdHandoffFailed', 'Não foi possível abrir o menu USSD. Nenhuma compra foi confirmada.');
         Alert.alert(
           t('common.error', 'Error'),
-          t('campaign.ussdHandoffFailed', 'The phone menu could not be opened. No purchase was confirmed.'),
+          unavailableMessage,
         );
       }
     };

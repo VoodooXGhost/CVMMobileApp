@@ -668,6 +668,7 @@ const translations = {
       continueToUssd: 'Continuar para o menu USSD',
       ussdHandoffOpened: 'O menu USSD da Tmcel foi aberto. Siga as instruções para continuar. A aplicação não pode confirmar se a oferta foi ativada.',
       ussdHandoffFailed: 'Não foi possível abrir o menu USSD. Nenhuma compra foi confirmada.',
+      ussdHandoffUnavailable: 'Este dispositivo não tem uma aplicação de telefone para abrir o menu USSD. Tente num telemóvel com SIM Tmcel.',
       ussdAttemptRecordFailed: 'Não foi possível registar o pedido no CVM, por isso o menu não foi aberto. Tentar novamente?',
       eligibleForYou: 'Disponível para si.',
       eligibilityMayApply: 'Podem aplicar-se critérios de elegibilidade.',
