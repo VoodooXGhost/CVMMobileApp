@@ -62,8 +62,10 @@ test('Android falls back to the dial URI when the intent launcher has no handler
   await openUssdDialer('*123#');
   assert.deepEqual(intentCalls, [
     ['android.intent.action.DIAL', { data: 'tel:*123%23' }],
+    ['android.intent.action.DIAL', { data: 'tel:%2A123%23' }],
     ['android.intent.action.DIAL', { data: 'tel:*123#' }],
     ['android.intent.action.VIEW', { data: 'tel:*123%23' }],
+    ['android.intent.action.VIEW', { data: 'tel:%2A123%23' }],
     ['android.intent.action.VIEW', { data: 'tel:*123#' }],
   ]);
   assert.deepEqual(linkCalls, ['tel:*123%23']);

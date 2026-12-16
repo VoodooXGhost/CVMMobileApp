@@ -52,7 +52,7 @@ export const useCampaignUssdAction = (screen: 'home' | 'marketplace') => {
           );
           return;
         }
-        const unavailableMessage = error instanceof UssdDialerUnavailableError
+        const unavailableMessage = error instanceof UssdDialerUnavailableError || error?.code === 'ussd_dialer_unavailable'
           ? `${t('campaign.ussdHandoffUnavailable', 'Este dispositivo não tem uma aplicação de telefone para abrir o menu USSD. Tente num telemóvel com SIM Tmcel.')}\n\n${t('campaign.ussdTargetLabel', 'Código USSD da Tmcel')}: ${error.ussdCode}`
           : t('campaign.ussdHandoffFailed', 'Não foi possível abrir o menu USSD. Nenhuma compra foi confirmada.');
         Alert.alert(

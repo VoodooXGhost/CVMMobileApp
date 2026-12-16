@@ -26,16 +26,21 @@ export const openUssdDialer = async (ussdCode: string): Promise<void> => {
   }
 
   const encodedDialUri = `tel:${code.replace(/#/g, '%23')}`;
+  const fullyEncodedDialUri = `tel:${code.replace(/\*/g, '%2A').replace(/#/g, '%23')}`;
   const rawDialUri = `tel:${code}`;
 
   if (Platform.OS === 'android') {
     const attempts: Array<() => Promise<unknown>> = [
       () => IntentLauncher.startActivityAsync('android.intent.action.DIAL', { data: encodedDialUri }),
+      // Some Samsung dialers require both the star and hash to be URI-encoded.
+      () => IntentLauncher.startActivityAsync('android.intent.action.DIAL', { data: fullyEncodedDialUri }),
       () => IntentLauncher.startActivityAsync('android.intent.action.DIAL', { data: rawDialUri }),
       // A few Samsung builds expose the phone handler through VIEW but not DIAL.
       () => IntentLauncher.startActivityAsync('android.intent.action.VIEW', { data: encodedDialUri }),
+      () => IntentLauncher.startActivityAsync('android.intent.action.VIEW', { data: fullyEncodedDialUri }),
       () => IntentLauncher.startActivityAsync('android.intent.action.VIEW', { data: rawDialUri }),
       () => Linking.openURL(encodedDialUri),
+      () => Linking.openURL(fullyEncodedDialUri),
       () => Linking.openURL(rawDialUri),
     ];
 
