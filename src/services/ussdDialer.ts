@@ -30,15 +30,16 @@ export const openUssdDialer = async (ussdCode: string): Promise<void> => {
   const rawDialUri = `tel:${code}`;
 
   if (Platform.OS === 'android') {
+    const FLAG_ACTIVITY_NEW_TASK = 268435456;
     const attempts: Array<() => Promise<unknown>> = [
-      () => IntentLauncher.startActivityAsync('android.intent.action.DIAL', { data: encodedDialUri }),
+      () => IntentLauncher.startActivityAsync('android.intent.action.DIAL', { data: encodedDialUri, flags: FLAG_ACTIVITY_NEW_TASK }),
       // Some Samsung dialers require both the star and hash to be URI-encoded.
-      () => IntentLauncher.startActivityAsync('android.intent.action.DIAL', { data: fullyEncodedDialUri }),
-      () => IntentLauncher.startActivityAsync('android.intent.action.DIAL', { data: rawDialUri }),
+      () => IntentLauncher.startActivityAsync('android.intent.action.DIAL', { data: fullyEncodedDialUri, flags: FLAG_ACTIVITY_NEW_TASK }),
+      () => IntentLauncher.startActivityAsync('android.intent.action.DIAL', { data: rawDialUri, flags: FLAG_ACTIVITY_NEW_TASK }),
       // A few Samsung builds expose the phone handler through VIEW but not DIAL.
-      () => IntentLauncher.startActivityAsync('android.intent.action.VIEW', { data: encodedDialUri }),
-      () => IntentLauncher.startActivityAsync('android.intent.action.VIEW', { data: fullyEncodedDialUri }),
-      () => IntentLauncher.startActivityAsync('android.intent.action.VIEW', { data: rawDialUri }),
+      () => IntentLauncher.startActivityAsync('android.intent.action.VIEW', { data: encodedDialUri, flags: FLAG_ACTIVITY_NEW_TASK }),
+      () => IntentLauncher.startActivityAsync('android.intent.action.VIEW', { data: fullyEncodedDialUri, flags: FLAG_ACTIVITY_NEW_TASK }),
+      () => IntentLauncher.startActivityAsync('android.intent.action.VIEW', { data: rawDialUri, flags: FLAG_ACTIVITY_NEW_TASK }),
       () => Linking.openURL(encodedDialUri),
       () => Linking.openURL(fullyEncodedDialUri),
       () => Linking.openURL(rawDialUri),
